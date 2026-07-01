@@ -1,5 +1,7 @@
 __pycache__/
 prose_overlay_prefs.json
+.ruff_cache/
+.claude/
 
 # ISA-loop turn reports — ephemeral progress notes, one per loop iteration.
 # Durable progress lives in commits + ISA.md checkbox updates; turn files

@@ -17,7 +17,14 @@ from ..shim.actions_core import _recompute_hats, _sync_tags
 
 mod = Module()
 
-_PREFS_PATH = os.path.join(os.path.dirname(__file__), "prose_overlay_prefs.json")
+# Prefs live at the package root (one dir up from ui/), NOT inside the ui/
+# source package. The flat->package migration silently relocated this into
+# ui/ when __file__ shifted; anchoring to the parent restores the historical
+# location, matches the bare-name .gitignore entry, and keeps runtime state
+# out of the source tree that rsyncs to Talon.
+_PREFS_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)), "prose_overlay_prefs.json"
+)
 
 
 # ---------------------------------------------------------------------------

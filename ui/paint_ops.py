@@ -83,6 +83,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Union
 
+from ..internal.draw_constants import SHAPE_NATIVE_W as _SHAPE_NATIVE_W
 from .layout import LayoutModel
 
 
@@ -262,15 +263,13 @@ PaintOp = Union[RectOp, RoundedRectOp, TextOp, LineOp, EllipseOp, ShapeGlyphOp]
 # ---------------------------------------------------------------------------
 # Bubble emission helpers — shape footprint + chip foreground picker.
 #
-# Native SVG viewBox is 12 wide × 9 tall (mouse-clock conventions, mirrored
-# in ``shim/shapes.py:_SVG_W`` / ``_SVG_H``). Hard-coded rather than imported
-# so this module has no dependency on ``shim/shapes.py`` (which guards Skia
-# imports behind a try/except); mirrors the same trick used in
-# ``ui/draw_panels.py`` and ``ui/layout_bubbles.py``.
+# The intrinsic SVG viewBox dimensions (12 wide × 9 tall) now live in
+# ``internal.draw_constants`` and are aliased at the top of this module
+# with the private ``_SHAPE_NATIVE_*`` names so the existing paint-code
+# references keep working. Move 4e consolidated the pair — was
+# duplicated with ``ui/layout_bubbles.py``.
 # ---------------------------------------------------------------------------
 
-_SHAPE_NATIVE_W = 12.0
-_SHAPE_NATIVE_H = 9.0
 
 # Foreground text color picked per chip background. The chip background is a
 # saturated Cursorless palette color; the text needs to read against it.

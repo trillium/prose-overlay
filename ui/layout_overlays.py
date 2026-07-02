@@ -90,6 +90,7 @@ from ..internal.draw_constants import (
     TOKEN_GAP_X,
 )
 from .layout import FlashOverlay, Rect, SelectionOverlay
+from .layout_rowflow import _flow_rows
 
 
 # ---------------------------------------------------------------------------
@@ -103,48 +104,10 @@ _HL_PAD_X = 2
 
 
 # ---------------------------------------------------------------------------
-# Row wrap — must match ui/layout_tokens.py:_flow_rows and
-# ui/draw_tokens.py:_flow_layout exactly so highlights land under the SAME
-# token positions the paint pass will draw. Duplicated (not imported) so
-# this module has a clean import graph — a Move 4e refactor will consolidate
-# all three callers onto a single ``layout_rowflow`` helper.
+# Row wrap — the canonical ``_flow_rows`` now lives in
+# ``ui/layout_rowflow.py`` (Move 4e). Re-imported above so highlight rects
+# still land under the same token positions the paint pass draws.
 # ---------------------------------------------------------------------------
-
-
-def _flow_rows(
-    token_widths: list[float],
-    max_w: float,
-) -> list[list[tuple[int, float]]]:
-    """Wrap ``token_widths`` into rows that fit ``max_w`` px each.
-
-    Emits one row per line of the paint grid. Each row is a list of
-    ``(token_idx, width)`` pairs in left-to-right order.
-
-    Semantics MUST match ``ui/layout_tokens.py:_flow_rows`` and
-    ``ui/draw_tokens.py:_flow_layout``:
-
-    * A token that alone exceeds ``max_w`` still occupies its own row
-      (no truncation, no split).
-    * The between-token gap is ``TOKEN_GAP_X``; ADDED only when the
-      row already has a token in it. First-token width is measured
-      without a leading gap.
-    * A trailing partially-filled row is flushed at the end.
-    """
-    rows: list[list[tuple[int, float]]] = []
-    current: list[tuple[int, float]] = []
-    current_w = 0.0
-    for i, tw in enumerate(token_widths):
-        needed = tw + (TOKEN_GAP_X if current else 0.0)
-        if current and current_w + needed > max_w:
-            rows.append(current)
-            current = [(i, tw)]
-            current_w = tw
-        else:
-            current.append((i, tw))
-            current_w += needed
-    if current:
-        rows.append(current)
-    return rows
 
 
 # ---------------------------------------------------------------------------

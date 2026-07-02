@@ -124,6 +124,7 @@ from .layout import LayoutModel, Rect
 from .layout_bubbles import build_bubble_layouts
 from .layout_help_cursor import build_cursor_layout, build_help_layout
 from .layout_overlays import build_flash_overlay, build_selection_overlay
+from .layout_rowflow import _flow_rows
 from .layout_tokens import build_token_layouts
 
 
@@ -140,40 +141,11 @@ PANEL_Y_OFFSET = 0
 
 
 # ---------------------------------------------------------------------------
-# Row wrap — must match ui/layout_tokens.py:_flow_rows exactly. Duplicated
-# here so the orchestrator can compute the overflow-trim without invoking
-# the token builder twice. See ui/layout_tokens.py for the canonical
-# implementation and the parity rationale.
+# Row wrap — the canonical ``_flow_rows`` now lives in
+# ``ui/layout_rowflow.py`` (Move 4e). Re-imported at module top so the
+# overflow / hint-hide check uses the same wrap semantics as every
+# sub-builder.
 # ---------------------------------------------------------------------------
-
-
-def _flow_rows(
-    token_widths: list[float],
-    max_w: float,
-) -> list[list[tuple[int, float]]]:
-    """Wrap ``token_widths`` into rows that fit ``max_w`` px each.
-
-    Mirrors ``ui/layout_tokens.py:_flow_rows`` byte-for-byte. Duplicated
-    to avoid an extra indirection through the sub-module for the sole
-    purpose of the overflow / hint-hide check.
-    """
-    from ..internal.draw_constants import TOKEN_GAP_X
-
-    rows: list[list[tuple[int, float]]] = []
-    current: list[tuple[int, float]] = []
-    current_w = 0.0
-    for i, tw in enumerate(token_widths):
-        needed = tw + (TOKEN_GAP_X if current else 0.0)
-        if current and current_w + needed > max_w:
-            rows.append(current)
-            current = [(i, tw)]
-            current_w = tw
-        else:
-            current.append((i, tw))
-            current_w += needed
-    if current:
-        rows.append(current)
-    return rows
 
 
 # ---------------------------------------------------------------------------

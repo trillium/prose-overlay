@@ -89,53 +89,15 @@ from ..internal.draw_constants import (
     TOKEN_GAP_X,
 )
 from .layout import HatMark, Rect, ShapeMark, TokenLayout, UnderlineSegment
+from .layout_rowflow import _flow_rows
 
 
 # ---------------------------------------------------------------------------
-# Row wrap — mirrors ui/draw_tokens.py:_flow_layout but emits (idx, width)
-# pairs. We drop the token string since callers already have the token list;
-# retaining it here would just force a redundant re-copy through the row grid.
+# Row wrap — the canonical ``_flow_rows`` now lives in
+# ``ui/layout_rowflow.py`` (Move 4e). Re-imported above so any historical
+# caller of ``ui.layout_tokens._flow_rows`` keeps working; new consumers
+# should import directly from ``ui.layout_rowflow``.
 # ---------------------------------------------------------------------------
-
-
-def _flow_rows(
-    token_widths: list[float],
-    max_w: float,
-) -> list[list[tuple[int, float]]]:
-    """Wrap ``token_widths`` into rows that fit ``max_w`` px each.
-
-    Emits one row per line of the paint grid. Each row is a list of
-    ``(token_idx, width)`` pairs in left-to-right order.
-
-    Semantics MUST match ``ui/draw_tokens.py:_flow_layout``:
-
-    * A token that alone exceeds ``max_w`` still occupies its own row
-      (no truncation, no split). This matches the existing behavior —
-      the token overflows the panel horizontally rather than getting
-      dropped. The upstream flow-layout has no explicit assertion but
-      the ``current_row and current_row_w + needed > max_w`` guard
-      only fires when the row is non-empty, so an oversized token on
-      an empty row is appended anyway.
-    * The between-token gap is ``TOKEN_GAP_X``; ADDED only when the
-      row already has a token in it. First-token width is measured
-      without a leading gap.
-    * A trailing partially-filled row is flushed at the end.
-    """
-    rows: list[list[tuple[int, float]]] = []
-    current: list[tuple[int, float]] = []
-    current_w = 0.0
-    for i, tw in enumerate(token_widths):
-        needed = tw + (TOKEN_GAP_X if current else 0.0)
-        if current and current_w + needed > max_w:
-            rows.append(current)
-            current = [(i, tw)]
-            current_w = tw
-        else:
-            current.append((i, tw))
-            current_w += needed
-    if current:
-        rows.append(current)
-    return rows
 
 
 # ---------------------------------------------------------------------------

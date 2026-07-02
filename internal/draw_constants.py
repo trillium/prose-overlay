@@ -128,6 +128,19 @@ BUBBLE_ROW_H = 34
 BUBBLE_SHAPE_BACKDROP_COLOR = "000000cc"
 BUBBLE_SHAPE_BACKDROP_FACTOR = 1.55
 
+# ---------------------------------------------------------------------------
+# Shape SVG intrinsic dimensions
+# ---------------------------------------------------------------------------
+# Native SVG viewBox for the homophone shape glyphs is 12 wide × 9 tall
+# (mouse-clock conventions, mirrored in ``shim/shapes.py:_SVG_W`` /
+# ``_SVG_H``). Kept here rather than imported from ``shim/shapes.py`` so
+# every consumer (``ui/layout_bubbles.py``, ``ui/paint_ops.py``) can pull
+# it without entangling their import graphs with Skia. Move 4e
+# consolidated the pair — was ``_SHAPE_NATIVE_W`` / ``_SHAPE_NATIVE_H`` in
+# both places; now a single canonical pair.
+SHAPE_NATIVE_W = 12.0
+SHAPE_NATIVE_H = 9.0
+
 # Hat dot colors — matches Cursorless palette
 HAT_COLOR_HEX: dict[str, str] = {
     "gray":   "999999ff",
@@ -148,6 +161,13 @@ HAT_COLOR = HAT_COLOR_HEX["gray"]  # legacy fallback
 TOKEN_FONT_SIZE = 16
 # NOTE: HINT_FONT_SIZE is intentionally absent — it is mutable state in
 # prose_overlay_draw.py (written by help_bigger / help_smaller commands).
+# Audited 2026-07-02 (Q7 Move 4e): ui/actions_help.py:47,53 mutates
+# ``ui/draw.py:HINT_FONT_SIZE`` via ``draw_mod.HINT_FONT_SIZE = ...``.
+# ui/history_panel.py:27 and ui/help.py:40 are local read-only defaults
+# that were intentionally split from the mutable one. Consolidation would
+# either lose the mutation surface or re-couple the panels to draw.py's
+# runtime state — either regression is worse than the duplicated literal.
+# Do NOT consolidate.
 
 # ---------------------------------------------------------------------------
 # Hat dot (Cursorless-style)

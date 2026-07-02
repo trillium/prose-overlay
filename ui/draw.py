@@ -43,7 +43,8 @@ from ..internal.draw_constants import (
     PANEL_PAD,
 )
 from .layout_root import layout as _compose_layout
-from .paint_ops import execute as _execute, to_paint_ops as _to_paint_ops
+from .paint_build import to_paint_ops as _to_paint_ops
+from .paint_execute import execute as _execute
 from .help import (
     draw_help_panel,
     rotate_help_ring_buffer,

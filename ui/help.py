@@ -194,8 +194,8 @@ def draw_help_panel(
     from types import SimpleNamespace
     from .layout import Rect as _LayoutRect
     from .layout_help_cursor import build_help_layout
-    from .paint_ops import execute as _execute
-    from .paint_ops import to_help_pager_entry_ops
+    from .paint_execute import execute as _execute
+    from .paint_build import to_help_pager_entry_ops
     help_state = SimpleNamespace(help_visible=True, help_page=page_index)
     help_layout = build_help_layout(
         help_state,

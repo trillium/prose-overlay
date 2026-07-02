@@ -1683,6 +1683,17 @@ def run_layer_1() -> None:
     _sys.modules["po_lt_pkg.ui.layout"] = layout_mod_lt
     layout_spec_lt.loader.exec_module(layout_mod_lt)
 
+    # ui/layout_rowflow.py — Move 4e's canonical row-wrap helper. Every
+    # layout_* builder loaded below imports ``_flow_rows`` from here, so
+    # it must register in the synthetic package tree first.
+    lrf_spec_lt = importlib.util.spec_from_file_location(
+        "po_lt_pkg.ui.layout_rowflow",
+        REPO / "ui" / "layout_rowflow.py",
+    )
+    lrf_mod_lt = importlib.util.module_from_spec(lrf_spec_lt)
+    _sys.modules["po_lt_pkg.ui.layout_rowflow"] = lrf_mod_lt
+    lrf_spec_lt.loader.exec_module(lrf_mod_lt)
+
     # ui/layout_tokens.py — the builder under test.
     lt_spec = importlib.util.spec_from_file_location(
         "po_lt_pkg.ui.layout_tokens",

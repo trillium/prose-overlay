@@ -105,7 +105,7 @@ def _snapshot() -> dict:
       - Rects live behind `_rect_summary` (returns {x,y,w,h} dict or None).
     """
     from .instance import instance
-    from ..ui import draw as dm
+    from ..ui.render import draw as dm
     from . import homophones as _h
 
     tokens = instance.state.buffer.get_tokens()

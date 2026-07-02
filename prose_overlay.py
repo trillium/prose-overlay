@@ -145,8 +145,8 @@ def prose_hat_color(m) -> str:
 # ---------------------------------------------------------------------------
 instance.state.buffer = ProseBuffer()
 _resolve_state.buffer = instance.state.buffer  # share the ProseBuffer instance with the resolve module
-instance.state.hat_assignments = {}
-instance.state.hat_to_token = {}
+instance.state.hats.hat_assignments = {}
+instance.state.hats.hat_to_token = {}
 instance.runtime.draw_mod = _draw_mod_ref
 instance.runtime.viewport = Viewport()
 

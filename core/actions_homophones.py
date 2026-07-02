@@ -44,11 +44,11 @@ mod = Module()
 def _shape_to_index(shape_name: str) -> int:
     """Return the token_idx currently wearing the given shape hat, or -1.
 
-    Walks instance.state.shape_assignments (set by shim.actions_core._recompute_hats).
+    Walks instance.state.hats.shape_assignments (set by shim.actions_core._recompute_hats).
     No-op when shapes are disabled or the shape is not assigned to any token
     (Scenarios 7 + 9 + 13 all collapse to this branch).
     """
-    for idx, sname in instance.state.shape_assignments.items():
+    for idx, sname in instance.state.hats.shape_assignments.items():
         if sname == shape_name:
             return idx
     return -1
@@ -110,7 +110,7 @@ class Actions:
         if idx < 0:
             print(f"prose_overlay: phone shape {shape_name!r} — no token has that shape")
             return
-        new_word = instance.state.next_alt_assignments.get(idx)
+        new_word = instance.state.hats.next_alt_assignments.get(idx)
         if new_word is None:
             print(
                 f"prose_overlay: phone shape {shape_name!r} (idx {idx}) — "

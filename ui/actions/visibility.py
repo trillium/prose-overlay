@@ -159,7 +159,7 @@ class Actions:
         cursor, change mode, canvas-showing, JS-fallback flag.
         """
         tokens = instance.state.buffer.get_tokens()
-        hats = dict(instance.state.hat_assignments) if instance.state.hat_assignments else {}
+        hats = dict(instance.state.hats.hat_assignments) if instance.state.hats.hat_assignments else {}
         unhatted = [i for i in range(len(tokens)) if i not in hats]
         print(f"prose_overlay: dump — {len(tokens)} tokens")
         for i, t in enumerate(tokens):

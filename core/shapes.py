@@ -404,7 +404,7 @@ def compute_shape_assignments(
         flagged: set/frozenset of token indices that are flagged homophones
         rev: buffer rev counter — included in the memoization key so the
              cache invalidates on every buffer mutation
-        prior: previous assignment dict (typically ``instance.state.shape_assignments``
+        prior: previous assignment dict (typically ``instance.state.hats.shape_assignments``
                from the last allocator run); the prior shape for any token
                in a group is preserved as that group's shape on the next
                call, even if that specific token-idx was removed.

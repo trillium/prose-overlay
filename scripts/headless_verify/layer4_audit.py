@@ -202,7 +202,7 @@ def run_layer_4() -> None:
             result = subprocess.run(
                 [
                     sys.executable, "-m", "ruff", "check",
-                    "internal/", "shim/", "ui/", "cursorless/", "scripts/",
+                    "internal/", "core/", "ui/", "cursorless/", "scripts/",
                     "--select=F,E,W",
                     "--ignore=E501,E731",
                     "--output-format=concise",

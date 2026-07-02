@@ -77,7 +77,7 @@ def _resolve_target_to_token_range(target) -> "list[tuple[int, int]] | None":
     # Lazy import — keeps this module import-time free of talon coupling
     # (targets_js reaches into ``talon.lib.js`` at import time) and breaks
     # what would otherwise be a shim ← cursorless ← shim cycle.
-    from ..shim import targets_js as prose_overlay_targets_js
+    from ..core import targets_js as prose_overlay_targets_js
     try:
         return prose_overlay_targets_js.resolve_target(target)
     except RuntimeError as e:

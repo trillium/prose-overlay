@@ -119,7 +119,7 @@ from ...internal.draw_constants import (
     PANEL_PAD,
 )
 from ...internal import homophones as _homophones
-from ...shim import shapes as _shapes_runtime
+from ...core import shapes as _shapes_runtime
 from .layout import LayoutModel, Rect
 from .layout_bubbles import build_bubble_layouts
 from .layout_help_cursor import build_cursor_layout, build_help_layout

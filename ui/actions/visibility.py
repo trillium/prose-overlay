@@ -13,7 +13,7 @@ import os
 from talon import Module, actions, settings
 
 from ...internal.instance import instance
-from ...shim.actions_core import _recompute_hats, _sync_tags
+from ...core.actions_core import _recompute_hats, _sync_tags
 
 mod = Module()
 
@@ -187,7 +187,7 @@ class Actions:
         user.prose_overlay_homophone_shapes setting so either path turns
         shapes on.
         """
-        from ...shim import shapes as _s
+        from ...core import shapes as _s
         _s.set_shapes_enabled(bool(enabled))
         if instance.runtime.canvas.is_showing:
             instance.runtime.canvas.refresh()
@@ -214,7 +214,7 @@ class Actions:
         instance.runtime.viewport.set_scroll_offset(0)
         instance.state.change_mode = False
         instance.state._last_input_source = "init"
-        from ...shim.actions_core import _recompute_hats
+        from ...core.actions_core import _recompute_hats
         _recompute_hats()
         if instance.runtime.canvas is not None:
             instance.runtime.canvas.refresh()

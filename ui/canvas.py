@@ -11,7 +11,7 @@ click through to underlying windows.
 from talon import actions
 from talon.skia.canvas import Canvas as SkiaCanvas
 
-from ....utils.overlay_kit import DismissibleOverlay
+from ..shim.kit import DismissibleOverlay
 
 from .draw import draw_overlay, draw_help_panel
 from ..internal.instance import instance

@@ -850,7 +850,7 @@ def execute(ops: list[PaintOp], canvas) -> None:
             # Rounded rect. Routes through overlay_kit.draw_rounded_rect
             # which builds a Skia Path for the corner radius. Set style +
             # color first so the helper paints with the right attributes.
-            from ....utils.overlay_kit import draw_rounded_rect as _drr
+            from ..shim.kit import draw_rounded_rect as _drr
             if op.stroke:
                 canvas.paint.style = canvas.paint.Style.STROKE
                 canvas.paint.stroke_width = op.stroke_width

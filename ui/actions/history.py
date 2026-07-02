@@ -16,7 +16,7 @@ from ...internal.history_persist import (
     load_history as _load_history,
     save_history as _save_history,
 )
-from ...shim.actions_core import _recompute_hats
+from ...core.actions_core import _recompute_hats
 
 mod = Module()
 

@@ -22,7 +22,7 @@ Layers (top → bottom in dependency direction):
                               The root prose_overlay.py also counts as UI —
                               it's the Talon entry point that wires settings,
                               tags, contexts, and imports every action module.
-  3. SHIM       (shim/)       Talon ↔ {INTERNAL, CURSORLESS} bridges; the
+  3. SHIM       (core/)       Talon ↔ {INTERNAL, CURSORLESS} bridges; the
                               only layer allowed to import from both above
                               and below.
   2. CURSORLESS (cursorless/) Python re-impl of cursorless logic; ports
@@ -60,7 +60,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 LAYER_DIRS: dict[str, str] = {
     "internal":   "INTERNAL",
     "cursorless": "CURSORLESS",
-    "shim":       "SHIM",
+    "core":       "SHIM",
     "ui":         "UI",
 }
 
@@ -256,7 +256,7 @@ def check_invariant_3_ui_no_resolver(py_files: list[pathlib.Path]) -> None:
             continue
         if imports_cursorless_resolver(p):
             warn(
-                "I3.UI_BYPASSES_SHIM",
+                "I3.UI_BYPASSES_CORE",
                 f"{_rel(p)} — UI layer file imports CURSORLESS layer directly. "
                 f"Refactor: route through a SHIM module instead.",
             )

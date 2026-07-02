@@ -11,7 +11,7 @@ from talon import ui
 from talon.skia.canvas import Canvas as SkiaCanvas
 from talon.ui import Rect
 
-from ...shim.kit import (
+from ...core.kit import (
     DismissibleOverlay,
     draw_panel_frame,
     draw_separator,

@@ -16,7 +16,7 @@ from .internal.viewport import Viewport
 from ...utils.overlay_kit import DismissibleOverlay
 from .internal.resolve_state import _state as _resolve_state
 from .internal.instance import instance
-from .shim.actions_core import _recompute_hats, _sync_tags, _hat_to_index
+from .core.actions_core import _recompute_hats, _sync_tags, _hat_to_index
 from .internal import trail  # noqa: F401
 from .ui.render import test_driver  # noqa: F401
 
@@ -120,13 +120,13 @@ mod.list("prose_hat_shape", desc=(
 ))
 
 
-# Populate the list from shim.shapes.HAT_SHAPES so the source of truth is
+# Populate the list from core.shapes.HAT_SHAPES so the source of truth is
 # the same tuple the renderer + allocator already read from. If a shape is
 # added/removed in shim/shapes.py, the voice vocabulary tracks automatically.
 # Each entry maps spoken_form -> spoken_form (no aliasing); HAT_SHAPES already
 # uses the Cursorless spoken-form vocabulary, so the values pass straight
 # through to the action.
-from .shim.shapes import HAT_SHAPES as _HAT_SHAPES  # noqa: E402
+from .core.shapes import HAT_SHAPES as _HAT_SHAPES  # noqa: E402
 
 _ctx_shape_list = Context()
 _ctx_shape_list.lists["user.prose_hat_shape"] = {s: s for s in _HAT_SHAPES}
@@ -270,5 +270,5 @@ from .ui.actions import help         # noqa: F401, E402
 from .ui.actions import history      # noqa: F401, E402
 from .ui.actions import layout       # noqa: F401, E402
 from .ui.actions import visibility   # noqa: F401, E402
-from .shim import actions_cursorless  # noqa: F401, E402
-from .shim import actions_homophones   # noqa: F401, E402
+from .core import actions_cursorless  # noqa: F401, E402
+from .core import actions_homophones   # noqa: F401, E402

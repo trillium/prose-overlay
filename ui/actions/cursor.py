@@ -8,7 +8,7 @@ prose_overlay.py.
 from talon import Module
 
 from ...internal.instance import instance
-from ...shim.cursor_ops import (
+from ...core.cursor_ops import (
     _screen_height,
     _set_cursor,  # noqa: F401 — re-exported for lazy `from .cursor import _set_cursor` in ui.actions.history
     _prose_overlay_set_cursor,
@@ -16,7 +16,7 @@ from ...shim.cursor_ops import (
     _viewport_cursor_row,
     _auto_scroll_to_cursor,
 )
-from ...shim.actions_core import _recompute_hats, _hat_to_index
+from ...core.actions_core import _recompute_hats, _hat_to_index
 from ..render.flash_overlay import _flash_tokens, _action_color
 
 mod = Module()

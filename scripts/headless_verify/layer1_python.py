@@ -631,7 +631,7 @@ def run_layer_1() -> None:
 
     shapes_spec = importlib.util.spec_from_file_location(
         "prose_overlay_shapes",
-        REPO / "shim" / "shapes.py",
+        REPO / "core" / "shapes.py",
     )
     try:
         shapes_mod = importlib.util.module_from_spec(shapes_spec)
@@ -695,7 +695,7 @@ def run_layer_1() -> None:
     # -----------------------------------------------------------------------
     shapes_spec = importlib.util.spec_from_file_location(
         "prose_overlay_shapes",
-        REPO / "shim" / "shapes.py",
+        REPO / "core" / "shapes.py",
     )
     shapes_mod = importlib.util.module_from_spec(shapes_spec)
     shapes_spec.loader.exec_module(shapes_mod)
@@ -1193,7 +1193,7 @@ def run_layer_1() -> None:
     # -----------------------------------------------------------------------
     shape_bridge_spec = importlib.util.spec_from_file_location(
         "prose_overlay_shape_bridge",
-        REPO / "shim" / "shape_bridge.py",
+        REPO / "core" / "shape_bridge.py",
     )
     # shape_bridge imports from .hats_js which imports talon.lib.js — that
     # fails in the headless harness. Load hats_js manually WITHOUT calling
@@ -1221,34 +1221,34 @@ def run_layer_1() -> None:
 
     # Build a fake package structure so `from ..internal.trail import ...`
     # inside hats_js resolves without picking up the real internal/ files.
-    _pkg = _types.ModuleType("po_shim_pkg")
+    _pkg = _types.ModuleType("po_core_pkg")
     _pkg.__path__ = []  # package
-    _internal_pkg = _types.ModuleType("po_shim_pkg.internal")
+    _internal_pkg = _types.ModuleType("po_core_pkg.internal")
     _internal_pkg.__path__ = []
     _internal_pkg.trail = _trail_stub
     _internal_pkg.state = _state_stub
-    _shim_pkg = _types.ModuleType("po_shim_pkg.shim")
+    _shim_pkg = _types.ModuleType("po_core_pkg.core")
     _shim_pkg.__path__ = []
-    _sys.modules["po_shim_pkg"] = _pkg
-    _sys.modules["po_shim_pkg.internal"] = _internal_pkg
-    _sys.modules["po_shim_pkg.internal.trail"] = _trail_stub
-    _sys.modules["po_shim_pkg.internal.state"] = _state_stub
-    _sys.modules["po_shim_pkg.shim"] = _shim_pkg
+    _sys.modules["po_core_pkg"] = _pkg
+    _sys.modules["po_core_pkg.internal"] = _internal_pkg
+    _sys.modules["po_core_pkg.internal.trail"] = _trail_stub
+    _sys.modules["po_core_pkg.internal.state"] = _state_stub
+    _sys.modules["po_core_pkg.core"] = _shim_pkg
 
     hats_js_spec = importlib.util.spec_from_file_location(
-        "po_shim_pkg.shim.hats_js",
-        REPO / "shim" / "hats_js.py",
+        "po_core_pkg.core.hats_js",
+        REPO / "core" / "hats_js.py",
     )
     hats_js_mod = importlib.util.module_from_spec(hats_js_spec)
-    _sys.modules["po_shim_pkg.shim.hats_js"] = hats_js_mod
+    _sys.modules["po_core_pkg.core.hats_js"] = hats_js_mod
     hats_js_spec.loader.exec_module(hats_js_mod)
 
     shape_bridge_spec = importlib.util.spec_from_file_location(
-        "po_shim_pkg.shim.shape_bridge",
-        REPO / "shim" / "shape_bridge.py",
+        "po_core_pkg.core.shape_bridge",
+        REPO / "core" / "shape_bridge.py",
     )
     shape_bridge = importlib.util.module_from_spec(shape_bridge_spec)
-    _sys.modules["po_shim_pkg.shim.shape_bridge"] = shape_bridge
+    _sys.modules["po_core_pkg.core.shape_bridge"] = shape_bridge
     shape_bridge_spec.loader.exec_module(shape_bridge)
 
     with test(
@@ -3533,21 +3533,21 @@ def run_layer_1() -> None:
     _sys.modules["po_lt_pkg.internal.homophones"] = homo_mod_lr
     homo_spec_lr.loader.exec_module(homo_mod_lr)
 
-    # shim/__init__.py so `from ..shim import shapes` resolves under
+    # shim/__init__.py so `from ..core import shapes` resolves under
     # po_lt_pkg.
-    _lt_shim_pkg = _types_lt.ModuleType("po_lt_pkg.shim")
+    _lt_shim_pkg = _types_lt.ModuleType("po_lt_pkg.core")
     _lt_shim_pkg.__path__ = []
-    _sys.modules["po_lt_pkg.shim"] = _lt_shim_pkg
+    _sys.modules["po_lt_pkg.core"] = _lt_shim_pkg
 
     # shim/shapes.py — lazy Skia imports; safe to load headless. Load
-    # under po_lt_pkg.shim.shapes so the orchestrator's
-    # `from ..shim import shapes as _shapes_runtime` finds it.
+    # under po_lt_pkg.core.shapes so the orchestrator's
+    # `from ..core import shapes as _shapes_runtime` finds it.
     shapes_spec_lr = importlib.util.spec_from_file_location(
-        "po_lt_pkg.shim.shapes",
-        REPO / "shim" / "shapes.py",
+        "po_lt_pkg.core.shapes",
+        REPO / "core" / "shapes.py",
     )
     shapes_mod_lr = importlib.util.module_from_spec(shapes_spec_lr)
-    _sys.modules["po_lt_pkg.shim.shapes"] = shapes_mod_lr
+    _sys.modules["po_lt_pkg.core.shapes"] = shapes_mod_lr
     shapes_spec_lr.loader.exec_module(shapes_mod_lr)
 
     # Now load the orchestrator itself.
@@ -4657,7 +4657,7 @@ def run_layer_1() -> None:
     _fake_okit.draw_rounded_rect = _stub_draw_rounded_rect
 
     # The relative imports `from .....utils.overlay_kit import draw_rounded_rect`
-    # and `from ...shim import shapes as _shapes_sink` inside execute() resolve
+    # and `from ...core import shapes as _shapes_sink` inside execute() resolve
     # against `po_exec_mod.__package__` (Q9 bumped the dot counts: 4→5 for
     # overlay_kit, 2→3 for shim.shapes, after ui/ split into ui/render/).
     # Under the L1 harness po_exec_mod was loaded as
@@ -4685,10 +4685,10 @@ def run_layer_1() -> None:
         if _mp not in _sys.modules:
             _sys.modules[_mp] = _types_lt.ModuleType(_mp)
     _sys.modules["po_lt_deep_stub.utils.overlay_kit"] = _fake_okit
-    # ...shim.shapes anchor for ShapeGlyphOp — level 3 (was 2 pre-Q9),
-    # so we need po_lt_deep_stub.plugin.prose_overlay.shim.shapes
+    # ...core.shapes anchor for ShapeGlyphOp — level 3 (was 2 pre-Q9),
+    # so we need po_lt_deep_stub.plugin.prose_overlay.core.shapes
     for _mp in (
-        "po_lt_deep_stub.plugin.prose_overlay.shim",
+        "po_lt_deep_stub.plugin.prose_overlay.core",
     ):
         if _mp not in _sys.modules:
             _sys.modules[_mp] = _types_lt.ModuleType(_mp)
@@ -4746,11 +4746,11 @@ def run_layer_1() -> None:
         )
 
     # shim.shapes stub. The sink imports it via
-    # `from ...shim import shapes as _shapes_sink` (Q9 bumped from 2 to 3 dots
+    # `from ...core import shapes as _shapes_sink` (Q9 bumped from 2 to 3 dots
     # after ui/render/ nesting). Package anchor under the deep-stub is
     # po_lt_deep_stub.plugin.prose_overlay.ui.render.paint_execute — level 3
     # walks to po_lt_deep_stub.plugin.prose_overlay, so we register the fake
-    # under po_lt_deep_stub.plugin.prose_overlay.shim.shapes.
+    # under po_lt_deep_stub.plugin.prose_overlay.core.shapes.
 
     _fake_shapes = _types_lt.ModuleType("_fake_shapes")
     _shape_glyph_log: list = []
@@ -4762,11 +4762,11 @@ def run_layer_1() -> None:
 
     _fake_shapes.draw_hat_shape = _stub_draw_hat_shape
 
-    # Register under the deepened package path so `from ...shim import shapes`
+    # Register under the deepened package path so `from ...core import shapes`
     # (level 3 from `po_lt_deep_stub.plugin.prose_overlay.ui.render`) resolves
-    # to `po_lt_deep_stub.plugin.prose_overlay.shim.shapes`.
-    _sys.modules["po_lt_deep_stub.plugin.prose_overlay.shim.shapes"] = _fake_shapes
-    _fake_shim_pkg = _sys.modules["po_lt_deep_stub.plugin.prose_overlay.shim"]
+    # to `po_lt_deep_stub.plugin.prose_overlay.core.shapes`.
+    _sys.modules["po_lt_deep_stub.plugin.prose_overlay.core.shapes"] = _fake_shapes
+    _fake_shim_pkg = _sys.modules["po_lt_deep_stub.plugin.prose_overlay.core"]
     _fake_shim_pkg.shapes = _fake_shapes
 
     with test(

@@ -30,7 +30,7 @@ from typing import Optional
 from talon.skia.canvas import Canvas as SkiaCanvas
 from talon.ui import Rect
 
-from ...shim.kit import draw_panel_frame, draw_separator
+from ...core.kit import draw_panel_frame, draw_separator
 
 # ---------------------------------------------------------------------------
 # Visual constants (mirrored from prose_overlay_draw for standalone use)

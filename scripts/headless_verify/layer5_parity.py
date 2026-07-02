@@ -540,7 +540,7 @@ def run_layer_5() -> None:
     # _target_to_json refactor could break the translation silently and
     # still pass L5.17/L5.18 (which feed already-translated names).
     with test("L5", "L5.19", "bridge: _translate_modifier maps prose delimiter names to bundle names"):
-        targets_js_path = REPO / "shim" / "targets_js.py"
+        targets_js_path = REPO / "core" / "targets_js.py"
         src = targets_js_path.read_text()
         delim_map = {
             "round":   "parentheses",

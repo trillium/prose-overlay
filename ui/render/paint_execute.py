@@ -132,7 +132,7 @@ def execute(ops: list[PaintOp], canvas) -> None:
             # which owns the SVG path cache + FILL+STROKE compositing.
             # Lazy import for the same reason as talon.ui: keep the
             # module headless-importable.
-            from ...shim import shapes as _shapes_sink
+            from ...core import shapes as _shapes_sink
             _shapes_sink.draw_hat_shape(
                 canvas,
                 shape_name=op.shape_name,

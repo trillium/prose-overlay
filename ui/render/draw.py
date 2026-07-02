@@ -36,7 +36,7 @@ Module-level globals retained for debug + tooling:
 from talon.skia.canvas import Canvas as SkiaCanvas
 from talon.ui import Rect
 
-from ...shim.kit import DismissibleOverlay
+from ...core.kit import DismissibleOverlay
 from ...internal.draw_constants import (
     HINT_CMD_COLOR,
     HINT_COLOR,

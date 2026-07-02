@@ -1,31 +1,19 @@
 """Cursorless target resolution: resolves CursorlessTargets to inclusive
 (start_token_idx, end_token_idx) ranges over the prose buffer. State injected
-via the module-level ``_state``.
+via the module-level ``_state``, which now lives in
+``internal.resolve_state`` and is re-exported here for backward-compat
+during the Python-resolver retirement (Q3).
 """
 
 import re
 
+from ..internal.resolve_state import _state
 from .surrounding_pair import (
     _char_range_to_token_range,
     _cursor_gap_to_char_offset,
     _resolve_surrounding_pair,
     _token_idx_to_char_offset,
 )
-
-
-class _ResolveState:
-    """Mutable state container shared by reference with prose_overlay.py."""
-    hat_to_token: "dict[tuple[str, str], int]"
-    buffer: object
-    cursor: "int | None"
-
-    def __init__(self):
-        self.hat_to_token = {}
-        self.buffer = None
-        self.cursor = None
-
-
-_state = _ResolveState()
 
 _SUPPORTED_SIMPLE_ACTIONS = frozenset({
     "remove", "setSelection", "clearAndSetSelection",

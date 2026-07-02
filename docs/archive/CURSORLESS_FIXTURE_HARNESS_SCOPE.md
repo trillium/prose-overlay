@@ -132,7 +132,9 @@ Extend `scripts/build-js.ts` with `--emit-fixtures` that walks cursorless's fixt
 
 ### Recommendation: (A) + submodule pin
 
-Copy-in via git submodule pointing at a pinned cursorless commit. Concretely: `git submodule add https://github.com/cursorless-dev/cursorless tests/cursorless-upstream` and access `tests/cursorless-upstream/data/fixtures/recorded/`. Combines (A)'s Python-driver simplicity with (B)'s no-manual-copy. Update ritual is `cd tests/cursorless-upstream && git checkout <newer-sha>` + re-run the layer. Skip-list keyed on feature area lives in `layer6_cursorless_fixtures.py` alongside a per-fixture reason.
+Copy-in via git submodule pointing at a pinned cursorless commit. Concretely: `git submodule add https://github.com/cursorless-dev/cursorless tests/.cursorless-upstream` and access `tests/.cursorless-upstream/data/fixtures/recorded/`. Combines (A)'s Python-driver simplicity with (B)'s no-manual-copy. Update ritual is `cd tests/.cursorless-upstream && git checkout <newer-sha>` + re-run the layer. Skip-list keyed on feature area lives in `layer6_cursorless_fixtures.py` alongside a per-fixture reason.
+
+The submodule folder name starts with a dot because Talon loads every file under the plugin's folder and skips only dot-named paths. Without the dot, Talon imported the vendored `cursorless-talon` and `cursorless-everywhere-talon` copies, which collided with the real Cursorless install and filled the boot log with import errors.
 
 ## 5. Coverage delta
 

@@ -3,8 +3,8 @@
 > Companion to `docs/BUNDLE_SHAPE_SCOPE.md` (shape/allocation surface — item
 > #1, in-flight sibling agent). This doc scopes ACTION + MODIFIER surface +
 > the L2 inventory grep test — everything on the corrected bundle wishlist
-> EXCEPT shape allocation. See `docs/REBUTTAL_ASSERTIONS.md` and
-> `docs/SUBWORD_INVESTIGATION.md` for the audit that produced the wishlist.
+> EXCEPT shape allocation. See `docs/archive/REBUTTAL_ASSERTIONS.md` and
+> `docs/archive/SUBWORD_INVESTIGATION.md` for the audit that produced the wishlist.
 >
 > Drafted 2026-07-01. Do not implement from this doc without first
 > reading the sibling doc — several rebuilds share a bundle entry point.
@@ -66,7 +66,7 @@ ships every stage class the wishlist mentions.
 | `OrdinalScopeStage` | `:18899` |
 | `RelativeScopeStage` | `:19103` |
 | `BoundedNonWhitespaceSequenceStage` | `:19219` |
-| `WordScopeHandler` | `:14357` (per `docs/SUBWORD_INVESTIGATION.md §1`) |
+| `WordScopeHandler` | `:14357` (per `docs/archive/SUBWORD_INVESTIGATION.md §1`) |
 
 The modifier cluster does NOT need a resolver rebuild.
 
@@ -77,7 +77,7 @@ Every wishlist modifier (relativeScope, ordinalScope, leading/trailing,
 interior) hits the "unknown mod_type falls through" branch
 (`resolve.py:159-160`) and returns `(base_idx, base_idx)`
 (`resolve.py:186-187`). Same asymmetric-gap pattern as sub-word per
-`docs/SUBWORD_INVESTIGATION.md §3` — JS path works; Python fallback
+`docs/archive/SUBWORD_INVESTIGATION.md §3` — JS path works; Python fallback
 silently degrades.
 
 ---
@@ -124,7 +124,7 @@ user.prose_overlay_paste_at_destination(cursorless_destination)`.
 `paste before air`, expect `the quick air ball drum echo`. **Effort:** S
 (~20 LOC JS + ~40 LOC Python — destination-target has before/after/
 start-of/end-of branches). **Deps:** trillium_talon `clip.text` (per
-`docs/REBUTTAL_ASSERTIONS.md #3`).
+`docs/archive/REBUTTAL_ASSERTIONS.md #3`).
 
 ### #5 — WrapWithPairedDelimiter (`round wrap air`) [R6]
 
@@ -154,11 +154,11 @@ target (`fox past bat`) already works via the resolver.
 Upstream at `RelativeScopeStage.ts`; **already in bundle** at
 `js/prose_resolve_targets.js:19103`. Talon captures at
 `~/.talon/user/cursorless-talon/src/modifiers/relative_scope.py:22-85`.
-**Bundle:** NONE (verified per `docs/REBUTTAL_ASSERTIONS.md #10`).
+**Bundle:** NONE (verified per `docs/archive/REBUTTAL_ASSERTIONS.md #10`).
 **Python:** JS path Just Works because `shim/targets_js.py` forwards the
 target dict verbatim. Python-fallback would need a `relativeScope`
 handler in `_MODIFIER_HANDLERS`; recommend document as JS-only per
-`docs/SUBWORD_INVESTIGATION.md §Recommendations #3` (matches ISC-9
+`docs/archive/SUBWORD_INVESTIGATION.md §Recommendations #3` (matches ISC-9
 Python-retirement direction). **Grammar:** ZERO new rules **iff**
 `<user.cursorless_target>` at `prose_overlay_cursorless.talon:47` flows
 relativeScope modifiers through — see OQ2. Cheap check: dictate `take
@@ -174,7 +174,7 @@ Upstream at `OrdinalScopeStage.ts`; **already in bundle** at
 `:18899`. Talon at `ordinal_scope.py:23-74`. Sub-word ordinal (`take
 second word this` inside a camelCase token) is the highest-leverage new
 spoken form — rides on the same `WordScopeHandler` chain that
-`docs/SUBWORD_INVESTIGATION.md` verified. **Bundle:** NONE. **Python:**
+`docs/archive/SUBWORD_INVESTIGATION.md` verified. **Bundle:** NONE. **Python:**
 JS path Just Works; Python-fallback would need an `ordinalScope` handler
 (~20 LOC — `start=0,length=N` for first, `start=-N` for last). Recommend
 JS-only stance. **Grammar:** ZERO new rules (same OQ2). **Tests:** L5 row
@@ -354,7 +354,7 @@ validates the ISC-9 JS-default direction. A/D/B any order after.
   prose_overlay*.talon` returns zero hits today — safe. Note that `paste`
   in cursorless.talon is a different context so no runtime collision.
 - **R-4. Python-fallback asymmetry.** Same pattern as sub-word per
-  `docs/SUBWORD_INVESTIGATION.md §3`: items #6, #7, #9, #10, #11 all work
+  `docs/archive/SUBWORD_INVESTIGATION.md §3`: items #6, #7, #9, #10, #11 all work
   JS-side but the Python fallback lacks the handler. Recommend document
   each as JS-only and call out in MANUAL_VERIFICATION that the JS
   resolver flag must be on. Users on the JS default (post 2026-06-30)
@@ -371,7 +371,7 @@ validates the ISC-9 JS-default direction. A/D/B any order after.
   Recommend batched call — preserves the single-op contract.
 - **R-7. Paste text broadcasting.** Cursorless's `Replace` broadcasts a
   single `replaceWith[0]` across multiple destinations (per
-  `docs/REBUTTAL_ASSERTIONS.md #4`). Our paste (#4) should preserve that
+  `docs/archive/REBUTTAL_ASSERTIONS.md #4`). Our paste (#4) should preserve that
   — clipboard text goes to each destination.
 - **R-8. Wrap delimiter LIST subset decision.** Full cursorless surface
   imports 12 entries including escaped forms (`escapedDoubleQuotes` etc.)
@@ -409,7 +409,7 @@ validates the ISC-9 JS-default direction. A/D/B any order after.
   Python handlers for parity, (b) document as JS-only with an explicit
   fallback error message, or (c) block on ISC-9 (Python-retirement)?
   Recommend (b), matches sub-word precedent per
-  `docs/SUBWORD_INVESTIGATION.md`.
+  `docs/archive/SUBWORD_INVESTIGATION.md`.
 - **OQ7.** [#14] What counts as "must-have" vs "informational" for the
   L2 grep test? Recommend must-have = every stage class a shipped grammar
   rule can reach; informational = shape identifiers (until #1 lands),
@@ -430,7 +430,7 @@ Top-5 (of 12), ranked by user-value × cost-inverse × dependency depth.
    silent-drift regressions across every rebuild that follows.
 2. **#7 OrdinalScope (`take second word this` sub-word ordinal)** — Zero
    bundle work, sub-word is the highest-leverage new spoken form (see
-   `docs/SUBWORD_INVESTIGATION.md`). Composes with existing captures.
+   `docs/archive/SUBWORD_INVESTIGATION.md`). Composes with existing captures.
    Answering OQ2 here unblocks the entire modifier cluster.
 3. **#3 Swap + #12 Clone + #13 Reverse (Cluster A, bundled)** — One
    rebuild, three verbs, all rely on existing infrastructure. Swap is
@@ -569,7 +569,7 @@ decisions blocking the modifier cluster.
 
   **Bundle build:** `scripts/build-js.ts` gained an `actions` target
   entry. `prose_actions.js` was previously hand-maintained (see
-  `docs/BUNDLE_SHAPE_DECISIONS.md §OQ7`); now built from
+  `docs/archive/BUNDLE_SHAPE_DECISIONS.md §OQ7`); now built from
   `packages/cursorless-engine/src/actions/proseActionsStandalone.ts`
   via `bun scripts/build-js.ts actions`. `proseActionsStandalone.ts`
   became a tracked file in the cursorless repo for the first time as
@@ -663,7 +663,7 @@ decisions blocking the modifier cluster.
   `cursorless/resolve.py:174-180` has no `interiorOnly` or
   `excludeInterior` handler. Per §Cluster D directive, Python stays
   token-level; JS handles the interior split. Matches sub-word
-  precedent per `docs/SUBWORD_INVESTIGATION.md §3` and Cluster C
+  precedent per `docs/archive/SUBWORD_INVESTIGATION.md §3` and Cluster C
   Python-fallback stance. Retire-Python (ISC-9) makes the split moot.
 
   **Tests + docs:** L5.25 (interiorOnly → tokens (2,3)), L5.26
@@ -679,4 +679,4 @@ decisions blocking the modifier cluster.
 
   **What's next in §7 order after Cluster D:**
   - #4 Paste at destination (§7 deferred — depends on clipboard
-    plumbing verification per `docs/REBUTTAL_ASSERTIONS.md #3`).
+    plumbing verification per `docs/archive/REBUTTAL_ASSERTIONS.md #3`).

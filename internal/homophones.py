@@ -1,4 +1,4 @@
-"""Homophone flag set — Slice A of docs/HOMOPHONE_UI_PLAN.md.
+"""Homophone flag set — Slice A of docs/archive/HOMOPHONE_UI_PLAN.md.
 
 Loads the pimentel homophones CSV from trillium_talon at import time and
 exposes pure lookup functions over `str` / `list[str]`. No state, no class,

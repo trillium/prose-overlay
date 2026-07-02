@@ -2,7 +2,7 @@
 
 Wires cursorless's `data/fixtures/recorded/hatTokenMap/` plaintext YAML
 fixtures into the prose-overlay headless suite. Per
-`docs/CURSORLESS_FIXTURE_HARNESS_SCOPE.md` §7 (Recommended incremental
+`docs/archive/CURSORLESS_FIXTURE_HARNESS_SCOPE.md` §7 (Recommended incremental
 path — MVP), this layer:
 
   - loads every `hatTokenMap/*.yml` fixture from the submodule at

@@ -59,7 +59,7 @@ def _on_history_overlay_hide():
     action from here. That action calls instance.runtime.history_overlay.hide(),
     which fires THIS callback; re-invoking the action from inside the
     callback triggers Talon's ``Cannot recursively call action`` error
-    (see docs/HISTORY_HIDE_RECURSION.md for the full trace). Clear the
+    (see docs/archive/HISTORY_HIDE_RECURSION.md for the full trace). Clear the
     context tag directly instead — mirrors the second line of
     prose_overlay_hide_history and is safe to run twice.
     """

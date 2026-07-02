@@ -388,7 +388,7 @@ Propose these ISC edits when the plan is approved:
   - **ISC-14d**: Slice 4 — color-coded staging + `phone {user.prose_hat_shape}` commit + `cycle {user.prose_hat_shape}` advance behind `prose_overlay_homophone_swap` setting, one STRUCTURAL undo step per commit.
 - ISC-14e (Slice 5 trigram confidence) is **optional** and ships only if 14a-d clear their keep criteria.
 
-Update the Test Strategy table: ISC-14a-d entries point at this plan (`docs/HOMOPHONE_SHAPES_PLAN.md`) the same way ISC-13 used to point at `docs/HOMOPHONE_UI_PLAN.md`.
+Update the Test Strategy table: ISC-14a-d entries point at this plan (`docs/HOMOPHONE_SHAPES_PLAN.md`) the same way ISC-13 used to point at `docs/archive/HOMOPHONE_UI_PLAN.md`.
 
 ## 6. Open questions for Trillium
 

@@ -33,7 +33,7 @@
 - **`.claude/worktrees/agent-ab5ee81302c0b55b7/` (748K) is leftover agent cruft.**
   A background worktree agent died without cleaning up (this is the known
   FRICTION-log failure mode). It holds a stale duplicate `prose_overlay.py`
-  (1284 lines vs the live 291) and `docs/FORMAT_AT_PLAN.md`. It's untracked, so
+  (1284 lines vs the live 291) and `docs/archive/FORMAT_AT_PLAN.md`. It's untracked, so
   it's invisible to git but pollutes `find`/grep and every tool that walks the
   tree. **Delete `.claude/worktrees/`.**
 
@@ -197,12 +197,12 @@ signal-to-noise for a *newcomer* is now low: **9 top-level `.md` files + 32 in
 `docs/`**, many of which are ephemeral working notes that already shipped:
 
 - Pure scoping/plan/investigation notes now landed: `docs/BUNDLE_SHAPE_SCOPE.md`,
-  `docs/BUNDLE_REST_SCOPE.md`, `docs/FORMAT_AT_PLAN.md`, `docs/HOMOPHONE_SHAPES_PLAN.md`,
-  `docs/HOMOPHONE_UI_PLAN.md`, `docs/SUBWORD_INVESTIGATION.md`,
-  `docs/STACK_OVERFLOW_PAPER_TRAIL*.md`, `docs/HISTORY_HIDE_RECURSION.md`,
-  `docs/UNDO_REDO_PLAN.md`, `docs/GREEDY_HAT_CURSOR_SCOPE.md`,
-  `docs/ADAPTIVE_HELP_ZONE_SCOPE.md`, `docs/CURSORLESS_FIXTURE_HARNESS_SCOPE.md`,
-  the three `*REBUTTAL*` / `REBUTTAL_ASSERTIONS` critique docs, `docs/POTENTIALLY_MISSED.md`.
+  `docs/BUNDLE_REST_SCOPE.md`, `docs/archive/FORMAT_AT_PLAN.md`, `docs/HOMOPHONE_SHAPES_PLAN.md`,
+  `docs/archive/HOMOPHONE_UI_PLAN.md`, `docs/archive/SUBWORD_INVESTIGATION.md`,
+  `docs/STACK_OVERFLOW_PAPER_TRAIL*.md`, `docs/archive/HISTORY_HIDE_RECURSION.md`,
+  `docs/UNDO_REDO_PLAN.md`, `docs/archive/GREEDY_HAT_CURSOR_SCOPE.md`,
+  `docs/ADAPTIVE_HELP_ZONE_SCOPE.md`, `docs/archive/CURSORLESS_FIXTURE_HARNESS_SCOPE.md`,
+  the three `*REBUTTAL*` / `REBUTTAL_ASSERTIONS` critique docs, `docs/archive/POTENTIALLY_MISSED.md`.
 - Durable reference worth keeping top-level/visible: `README.md`, `CHANGELOG.md`,
   `docs/ROADMAP.md`, `docs/SCENARIOS.md`, `docs/PHONES_SPEC.md`,
   `docs/FEATURE_PARITY.md`, `docs/HEADLESS_VERIFY_PLAN.md`,

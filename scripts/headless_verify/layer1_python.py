@@ -1189,7 +1189,7 @@ def run_layer_1() -> None:
     # ISC-14c per-group-same-shape invariant when routing through the
     # bundle. shim/shape_bridge.py owns the projection layer; we exercise
     # it end-to-end via a stubbed bundle allocator so the tests are
-    # deterministic and Talon-free. See docs/BUNDLE_SHAPE_DECISIONS.md OQ3.
+    # deterministic and Talon-free. See docs/archive/BUNDLE_SHAPE_DECISIONS.md OQ3.
     # -----------------------------------------------------------------------
     shape_bridge_spec = importlib.util.spec_from_file_location(
         "prose_overlay_shape_bridge",

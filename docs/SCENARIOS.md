@@ -53,7 +53,7 @@ Group by feature area, not by chronological order.
 
 - **Status:** `[ ]` spec-only
 - **Layer:** L5 (parity — JS resolver ↔ expected sub-word range). Corresponding action-level L3 stubbed test and a MANUAL_VERIFICATION row for live confirmation.
-- **Related:** `docs/SUBWORD_INVESTIGATION.md` §5 (test design), `docs/FEATURE_PARITY.md §3c`, `docs/GRAMMAR_STRUCTURE_PARITY.md §7a`. Python resolver at `cursorless/resolve.py:108-115` will return token-level; asymmetric-gap expected until ISC-9 lands.
+- **Related:** `docs/archive/SUBWORD_INVESTIGATION.md` §5 (test design), `docs/FEATURE_PARITY.md §3c`, `docs/GRAMMAR_STRUCTURE_PARITY.md §7a`. Python resolver at `cursorless/resolve.py:108-115` will return token-level; asymmetric-gap expected until ISC-9 lands.
 
 ---
 

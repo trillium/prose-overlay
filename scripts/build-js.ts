@@ -67,6 +67,7 @@ function preflight(spec: BundleSpec): void {
 function build(spec: BundleSpec): { rawBytes: number; gzipBytes: number } {
   preflight(spec);
 
+  const banner = "// GENERATED — do not edit. Rebuild via `bun scripts/build-js.ts` from ~/code/cursorless.";
   const cmd = [
     "bunx esbuild",
     `"${spec.source}"`,
@@ -75,6 +76,7 @@ function build(spec: BundleSpec): { rawBytes: number; gzipBytes: number } {
     "--platform=browser",
     "--target=es2020",
     `"--alias:lodash-es=lodash"`,
+    `--banner:js='${banner}'`,
     `--outfile="${spec.outfile}"`,
   ].join(" ");
 

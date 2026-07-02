@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Rebuild via `bun scripts/build-js.ts` from ~/code/cursorless.
 "use strict";
 (() => {
   var __create = Object.create;

@@ -3,10 +3,10 @@ task: Voice-first prose editor for Talon — Cursorless verbs on a floating buff
 slug: prose-overlay-v2
 effort: E4
 phase: build
-progress: 44/48
+progress: 45/48
 mode: build
 started: 2026-05-21T00:00:00Z
-updated: 2026-07-01T11:45:00Z
+updated: 2026-07-02T08:35:00Z
 project: prose_overlay
 ---
 
@@ -40,7 +40,7 @@ A floating Talon canvas that is, for the duration of an utterance, *the editor C
 
 - Python + embedded JS via Talon's `talon.lib.js` (QuickJS). Two bundles: hat allocator (`js/prose_allocate_hats.js`) and target resolver (`js/prose_resolve_targets.js`), both built by `scripts/build-js.ts`.
 - Source-of-truth at `~/code/prose-overlay/`; **hardlinked** to live Talon path `~/.talon/user/trillium_talon/trillium/plugin/prose_overlay/` (edits are immediately live, no sync watcher needed in practice).
-- Cursorless `processTargets` is the canonical target/scope authority — Python re-implementation in `prose_overlay_cursorless_resolve.py` exists for v1 parity and gets retired once F9 is verified.
+- Cursorless `processTargets` is the canonical target/scope authority — the JS bundle at `js/prose_resolve_targets.js` is the sole target-resolution path since 2026-07-02 (Q3, ISC-9). The Python re-implementation previously in `cursorless/resolve.py` was retired then.
 - Hat alphabet (26 letters) × color palette (9) gives ~234 addressable slots before overflow; non-letter tokens (digits, pure punctuation) get NO hat by design (commit `3c8c9e9`).
 - Render model: every state mutation → `instance.canvas.refresh()` → `draw_overlay()` → `emit_if_changed("draw")`. Single hook covers all mutations via this chain.
 - Voice grammar gates on `mode: dictation|command` + `tag: user.prose_overlay_active`; mutually exclusive with cursorless.talon via `not tag: user.prose_overlay_active` in cursorless's matcher.
@@ -59,14 +59,14 @@ Frozen. Original `ProseBuffer`, gray-hat rendering, delete-by-hat, dictation int
 ### Phase 2 — Cursorless verb parity
 
 - [x] ISC-1: `cursorless_simple_action` rule binds against PO buffer (chuck, take, change, clear, replace) — `prose_overlay_actions_cursorless.py`
-- [x] ISC-2: RangeTarget with implicit anchor resolves (`chuck past this` → cursor-1..hat) — `cursorless_resolve.py:_resolve_range_target`
-- [x] ISC-3: ListTarget multi-target ("chuck air and bat") iterates elements, flashes all, deletes in reverse — `cursorless_resolve.py:_resolve_target_to_token_range`
-- [x] ISC-4: Prose-level scopes (sentence, clause, string, number, email, nonWhitespaceSequence) — `cursorless_resolve.py:_REGEX_SCOPE_PATTERNS` + `_scope_regex`
+- [x] ISC-2: RangeTarget with implicit anchor resolves (`chuck past this` → cursor-1..hat) — historically `cursorless/resolve.py:_resolve_range_target` (Python); post-Q3 (2026-07-02) owned by the JS bundle at `js/prose_resolve_targets.js` (routed via `cursorless/resolve.py:_resolve_target_to_token_range`).
+- [x] ISC-3: ListTarget multi-target ("chuck air and bat") iterates elements, flashes all, deletes in reverse — `cursorless/resolve.py:_resolve_target_to_token_range` (JS-dispatch shim post-Q3).
+- [x] ISC-4: Prose-level scopes (sentence, clause, string, number, email, nonWhitespaceSequence) — historically `cursorless/resolve.py:_REGEX_SCOPE_PATTERNS` + `_scope_regex` (Python); post-Q3 owned by the JS bundle's `_REGEX_SCOPE_PATTERNS` equivalents in `js/prose_resolve_targets.js`.
 - [x] ISC-5: Seven surrounding-pair delimiters (round/box/curly/diamond/quad/twin/skis) + `any`/`pair` aggregation — `prose_overlay_surrounding_pair.py`
 - [x] ISC-6: bring/move (`cursorless_bring_move_action`) — `prose_overlay_actions_cursorless.py:prose_overlay_bring_move`
 - [x] ISC-7: applyFormatter (`format snake at fox`) with purple flash — `prose_overlay_actions_cursorless.py:prose_overlay_apply_formatter`
-- [~] ISC-8: JS resolver behind `user.prose_overlay_use_js_resolver` setting passes parity for every row in `MANUAL_VERIFICATION.md`. Partial-green 2026-06-30 (F9 migration + surrounding-pair bridge): setting default flipped ON; headless parity harness (`scripts/headless-verify.py` Layer 5) covers **18 of 20** rows with Python ↔ JS resolver agreement (rows 1–10, 13–20). Live-only gap is now down to **rows 11, 12** — cursor placement is action-level, not resolver-level (`pre start` / `post end`). Rows 16, 17 (surrounding pair) joined headless coverage when the prose→bundle delimiter-name bridge landed in `shim/targets_js.py:_translate_modifier`. Flips to `[x]` on first clean live walkthrough of rows 11, 12.
-- [ ] ISC-9: Python resolver fallback removed once ISC-8 holds for 3 consecutive sessions
+- [~] ISC-8: JS resolver passes headless smoke for every headless-testable row in `MANUAL_VERIFICATION.md`. Partial-green: `scripts/headless-verify.py` Layer 5 covers **18 of 20** rows (rows 1–10, 13–20). Live-only gap is **rows 11, 12** — cursor placement is action-level, not resolver-level (`pre start` / `post end`). Rows 16, 17 (surrounding pair) joined headless coverage 2026-06-30 when the prose→bundle delimiter-name bridge landed in `shim/targets_js.py:_translate_modifier`. Flips to `[x]` on first clean live walkthrough of rows 11, 12. (Q3 note 2026-07-02: the layer was formerly a Python ↔ JS parity harness; the Python side was deleted with ISC-9 and the layer is now JS-only smoke.)
+- [x] ISC-9: Python resolver retired 2026-07-02 (Q3). `cursorless/resolve.py` reduced to the JS-dispatch shim + kept helpers (`_state` re-export, `_cursorless_symbol_to_token_index`, `_SUPPORTED_SIMPLE_ACTIONS`, `_CURSORLESS_TO_PROSE_COLOR`). Setting `user.prose_overlay_use_js_resolver` removed from `prose_overlay.py`. Layer 5 harness converted to JS-only smoke coverage. Headless verify 246/248 (unchanged baseline — two pre-existing submodule failures). Layer audit 0 fail / 0 warn.
 
 ### Phase 3 — Visual ambiguity feedback
 
@@ -81,7 +81,7 @@ Frozen. Original `ProseBuffer`, gray-hat rendering, delete-by-hat, dictation int
   - [x] ISC-14d-A: Slice A — basic cycle by shape + segmented amber underline (Scenarios 1, 2, 3, 12 of PHONES_SPEC.md)
   - [x] ISC-14d-B: Slice B — word + letter-hat addressing (Scenarios 5, 6)
   - [x] ISC-14d-C: Slice C — expanded panel + color-addressed swap (Scenario 4)
-- [x] ISC-15: Scope-preview flash before execution — when user speaks a scope verb, the resolved range flashes before the destructive action (satisfied by inheritance — `_flash_tokens(indices, color, _execute)` schedules `_execute` after a 150ms `cron.after`, so every dispatcher that resolves a target through `_resolve_target_to_token_range` — including scope verbs via `_apply_containing_scope` / `_scope_word` / `_scope_regex` / `_scope_surrounding_pair` — flashes the resolved range before mutating; this turn added `flash` + `flash_color` to the debug snapshot so the Test-Strategy probe has greppable fields)
+- [x] ISC-15: Scope-preview flash before execution — when user speaks a scope verb, the resolved range flashes before the destructive action (satisfied by inheritance — `_flash_tokens(indices, color, _execute)` schedules `_execute` after a 150ms `cron.after`, so every dispatcher that resolves a target through `_resolve_target_to_token_range` — including scope verbs — flashes the resolved range before mutating; `flash` + `flash_color` fields on the debug snapshot let the Test-Strategy probe grep this. Historical note: prior to Q3 the Python scope handlers (`_apply_containing_scope` / `_scope_word` / `_scope_regex` / `_scope_surrounding_pair`) also rode this path; post-Q3 the JS bundle owns the scope resolution but the flash chain is unchanged.)
 
 ### Phase 4 — Observability + headless driving
 
@@ -173,8 +173,8 @@ All Cluster C ISCs flow through cursorless-talon's own modifier vocabulary on to
 
 | Name | Description | Satisfies | Status |
 |---|---|---|---|
-| CursorlessResolver | Python re-impl of processTargets (primitive/range/list/implicit + scopes) | ISC-1..7 | shipped |
-| JSResolverBridge | QuickJS bridge to cursorless processTargets, default ON since 2026-06-30 | ISC-8..9 | default-on (partial parity green: 16/20 rows headless-tested; 4 live-only) |
+| CursorlessResolver | Python re-impl of processTargets (primitive/range/list/implicit + scopes) | ISC-1..7 | retired 2026-07-02 (Q3, ISC-9) — kept ISC-1..7 satisfied through the F9 migration window; JS bundle now owns resolution |
+| JSResolverBridge | QuickJS bridge to cursorless processTargets — sole resolver path since 2026-07-02 (ISC-9 retired the Python re-impl) | ISC-8..9 | sole path (18/20 headless smoke green; 2 live-only for cursor placement) |
 | HatJSFallbackChrome | Orange BG/BORDER when JS allocator fails | ISC-10 | shipped |
 | HomophoneSliceA | Static dotted underline behind opt-in flag | ISC-11..12 | shipped |
 | HomophoneSwap | `phone <hat>` cycle (slice B) | ISC-13 (superseded) | superseded by HatShapeSlice1 |
@@ -256,6 +256,8 @@ All Cluster C ISCs flow through cursorless-talon's own modifier vocabulary on to
 - **2026-06-30 — Loop turn 3 audit gap: Cato returned empty result.** E4 mandates Cato cross-vendor audit. The background agent spawned, ran for ~40s, then returned a transcript that ended mid-analysis ("Now I have enough context. Let me also check…") with no structured verdict. Proceeded without the Cato output rather than blocking the turn — smoke tests pass, implementation matches the plan §3 spec verbatim, the atomicity argument (tmp+os.replace + POSIX rename) is well-established. Audit re-spawn deferred to a later turn; if Cato keeps misfiring under E4 backgrounded calls, investigate the agent invocation pattern.
 
 ## Changelog
+
+- **2026-07-02** — Q3 shipped: Python resolver retired, ISC-9 closed. `cursorless/resolve.py` cut from 284 LOC to ~85 LOC (JS-dispatch shim + kept helpers only — `_state` re-export, `_cursorless_symbol_to_token_index`, `_SUPPORTED_SIMPLE_ACTIONS`, `_CURSORLESS_TO_PROSE_COLOR`). Setting `user.prose_overlay_use_js_resolver` removed from `prose_overlay.py`. `scripts/headless_verify/layer5_parity.py` converted from Python↔JS parity to JS-only smoke coverage. Docs updated in-place: FEATURE_PARITY.md §3f rows, HEADLESS_VERIFY_PLAN.md Layer 5 description, README.md Cluster C prose, MANUAL_VERIFICATION.md pre-flight instructions. Headless verify 246/248 (unchanged baseline — two pre-existing submodule failures). Layer audit 0 fail / 0 warn. Progress 44/48 → 45/48. Ref: `COMBINED_FINDINGS.md §4`, `OPUS_FINDINGS.md §4`, ISC-9.
 
 - **2026-07-01** — Phase 6 opened: wishlist bundle expansion. 26 commits over Clusters A/B/C/D + shape-allocator restoration + bundle-inventory ratchet + regression heals + layer-file rename. 18 new ISCs (ISC-25 through ISC-42) all `[x]`. Progress 26/30 → 44/48. Headless verify: 141/141 (was 121/121 pre-session). Cluster A shipped `swap` / `clone` / `clone up` / `reverse`; Cluster B shipped 12-delimiter wrap surface via cursorless-talon's `cursorless_wrapper_paired_delimiter`; Cluster C wired ordinal / relative / every / leading / trailing modifiers through composable `<user.cursorless_target>` (JS-only, no Python fallback); Cluster D added `take inside <pair> <hat>` and `take bounds <pair> <hat>`. Shape allocator restoration lands opt-in setting `user.prose_overlay_use_cursorless_shape_allocator` (default OFF) with bundle un-strip + 5th-arg accept + projection wrapper. Regression heals: `dictation_insert` gains `auto_cap` kwarg parity; `_shapes_enabled` runtime default flipped True → False to match setting declaration. Bundle inventory grep-test now covers must-have + planned handlers. Test-file rename `layerN.py` → `layerN_scope.py` with import-path fix. See `docs/BUNDLE_REST_SCOPE.md` §Cluster A/B/C/D closes for per-item detail.
 

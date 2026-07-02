@@ -14,6 +14,12 @@
 
 ## Queued — small, ready to ship
 
+- **Move 4e — consolidate `_flow_rows` + shared constants** —
+  `FABLE_FINDINGS.md F6`. Five byte-identical `_flow_rows` copies in
+  `ui/layout_{tokens,bubbles,overlays,help_cursor,root}.py` — every
+  copy has a docstring naming this refactor. Extract to
+  `ui/layout_rowflow.py`. Same pass: unify `HINT_FONT_SIZE` ×3,
+  panel fractions ×2, `_SHAPE_NATIVE_*` ×2 into one constants module.
 - **R3 — color-prefix capture consolidation** —
   `docs/GRAMMAR_STRUCTURE_PARITY.md §5 R3`. Introduce
   `<user.prose_overlay_hat>` capture that folds the optional color

@@ -2,30 +2,21 @@
 
 ## Source of Truth
 
-All edits happen in `~/code/prose-overlay/`. The live Talon plugin lives at:
+All edits happen in `~/code/prose-overlay/`. The live Talon plugin path
 
 ```
 ~/.talon/user/trillium_talon/trillium/plugin/prose_overlay/
 ```
 
-Do NOT edit the Talon path directly. Do NOT symlink it.
-
-## Sync Workflow
-
-Run this before editing (keep alive in a terminal):
-
-```bash
-bun ~/code/prose-overlay/scripts/sync-to-talon.ts
-```
-
-The watcher rsyncs any changed file into the Talon plugin directory within 150ms. Talon hot-reloads from there.
+is a symlink to this repo (created 2026-05-23). Same directory, same inodes —
+edits to files in the repo appear in Talon immediately with no watcher. There
+is no sync step.
 
 ## Verify Load
 
 ```bash
 bun ~/.talon/tools/talon-check-reload.ts \
-  ~/.talon/user/trillium_talon/trillium/plugin/prose_overlay/prose_overlay_draw.py \
   ~/.talon/user/trillium_talon/trillium/plugin/prose_overlay/prose_overlay.py
 ```
 
-Expected: `LOADED` for both files.
+Expected: `LOADED`.

@@ -1,3 +1,4 @@
+// GENERATED — do not edit. Rebuild via `bun scripts/build-js.ts` from ~/code/cursorless.
 "use strict";
 (() => {
   // packages/cursorless-engine/src/actions/proseShim.ts

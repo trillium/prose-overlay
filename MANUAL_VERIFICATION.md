@@ -1,24 +1,24 @@
 # Manual Verification — JS Resolver Migration (F9)
 
 > Walks every grammar rule in `prose_overlay_cursorless.talon` against a live
-> prose buffer, with the JS resolver flag flipped on, and logs observed
-> behavior next to expected. One row per spoken-form / target-shape combo.
+> prose buffer and logs observed behavior next to expected. One row per
+> spoken-form / target-shape combo.
 >
 > **Status:** template populated 2026-06-06; awaiting Talon verification pass.
+> **JS resolver is the sole path** as of 2026-07-02 (Q3, ISC-9) — the previous
+> `user.prose_overlay_use_js_resolver` setting has been retired.
 >
 > ISA: brain-z6m4 (Feature F9, ISCs 58–66). The ISA Verification section
 > mirrors the rows below once each is filled in.
 
 ## How to run
 
-1. Set `user.prose_overlay_use_js_resolver = True` in
-   `prose_overlay/settings.talon` (or a personal override file).
-2. Open the prose overlay over any window — speak `prose start` (or whatever
+1. Open the prose overlay over any window — speak `prose start` (or whatever
    binding shows the canvas).
-3. Dictate the buffer text shown in the **Buffer** column for each row.
-4. Speak the **Spoken form**, observe the effect, take a screenshot
+2. Dictate the buffer text shown in the **Buffer** column for each row.
+3. Speak the **Spoken form**, observe the effect, take a screenshot
    (`⌘⇧4` → name as `f9-<row>.png` next to this file).
-5. Record **Observed** and tick **PASS** or **FAIL**. If FAIL: append a
+4. Record **Observed** and tick **PASS** or **FAIL**. If FAIL: append a
    one-line failure note. Do not delete failing rows — they become Decisions.
 
 ## Pre-flight
@@ -26,8 +26,7 @@
 | Check | How |
 |---|---|
 | Bundle is fresh | `ls -la js/prose_resolve_targets.js` mtime ≥ today |
-| Flag is on | `actions.user.print_settings()` (or read settings.talon) shows `prose_overlay.use_js_resolver: True` |
-| JS errors surface, not silence | Speak `take zed` (a letter with no hat) — Talon log should show `prose_overlay: JS resolver failed (no fallback): …`, and the buffer must be unchanged. |
+| JS errors surface, not silence | Speak `take zed` (a letter with no hat) — Talon log should show `prose_overlay: JS resolver failed: …`, and the buffer must be unchanged. |
 
 ## Verification rows
 

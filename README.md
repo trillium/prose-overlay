@@ -133,9 +133,10 @@ phrase opens the overlay instead of going directly to the focused window.
 >
 > **Cluster C modifiers (`take first`, `take next`, `every`, `leading`, `trailing`)** ride
 > the composable `<user.cursorless_target>` capture through the JS resolver — no dedicated
-> prose_overlay grammar rule. Python-fallback (`user.prose_overlay_use_js_resolver = false`)
-> does NOT cover them; JS-only. Leading/trailing are degenerate on flat prose per
-> `docs/BUNDLE_REST_SCOPE.md §7` (OQ3 resolution).
+> prose_overlay grammar rule. Leading/trailing are degenerate on flat prose per
+> `docs/BUNDLE_REST_SCOPE.md §7` (OQ3 resolution). (Historical note: the Python
+> resolver fallback was retired 2026-07-02 via ISC-9; the JS bundle is now the sole
+> target-resolution path.)
 >
 > **Cluster B wrap** exposes all 12 delimiters via cursorless-talon's
 > `cursorless_wrapper_paired_delimiter` capture (see `~/.talon/user/cursorless-talon/src/paired_delimiter.py:28-42`).

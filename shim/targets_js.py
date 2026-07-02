@@ -2,13 +2,13 @@
 
 Loads prose_resolve_targets.js (cursorless's processTargets pipeline bundled
 via esbuild) into Talon's embedded QuickJS engine and exposes resolve_target()
-returning the same list[tuple[int, int]] shape as the Python resolver.
+returning a list[tuple[int, int]] shape (inclusive token ranges).
 
-Gated by `user.prose_overlay_use_js_resolver` setting. When the flag is on,
-`prose_overlay_cursorless_resolve._resolve_target_to_token_range` routes
-here. On any JS error (parse fail, no targets, bundle exception), this
-module raises RuntimeError — no silent fallback to the Python resolver
-(constraint 6 / Anti-3).
+Sole target-resolution path after Q3 (ISC-9) — `cursorless/resolve.py:
+_resolve_target_to_token_range` unconditionally routes here. On any JS error
+(parse fail, no targets, bundle exception), this module raises RuntimeError;
+the caller in `cursorless/resolve.py` logs and returns None (no Python
+fallback exists after Q3; Anti-3 preserved).
 
 Mirrors the JS-bridge pattern from prose_overlay_hats_js.py:
   - module-level js.Context singleton, loaded once

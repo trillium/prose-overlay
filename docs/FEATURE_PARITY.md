@@ -230,9 +230,8 @@ Items 2 ✅ + 3 are the meaningful coverage leaps. Items 1, 4, 5 are quick wins.
 
 | Status | Feature | Example | Notes |
 |---|---|---|---|
-| `[x]` | JS resolver is the default (F9 migration) | `user.prose_overlay_use_js_resolver = True` (default since 2026-06-30) | flipped default ON 2026-06-30; native cursorless `processTargets` pipeline now drives all target resolution. Headless parity covered by `scripts/headless-verify.py` Layer 5 (16 of 20 MANUAL_VERIFICATION.md rows; remaining 4 are live-only — see ISA-8 partial-green note). |
-| `[x]` | Python resolver retained as safety net | `user.prose_overlay_use_js_resolver = False` falls back to `prose_overlay_cursorless_resolve.py` | gated by setting; kept until ISC-9 retires it after 3 clean live sessions. |
-| `[ ]` | Python resolver removed once JS holds 3 sessions | grep for imports = 0 | ISC-9 |
+| `[x]` | JS resolver is the default (F9 migration) | JS resolver is the sole target-resolution path since 2026-07-02 (Q3, ISC-9) | flipped default ON 2026-06-30; native cursorless `processTargets` pipeline drives all target resolution. Headless smoke covered by `scripts/headless-verify.py` Layer 5 (18 of 20 MANUAL_VERIFICATION.md rows; remaining 2 are live-only — action-level cursor placement). |
+| `[x]` | Python resolver retired (ISC-9 closed) | 2026-07-02 (Q3) deletion — `cursorless/resolve.py` now dispatches unconditionally through the JS bundle | Setting `user.prose_overlay_use_js_resolver` removed. `cursorless/resolve.py` reduced to `_state` re-export + `_cursorless_symbol_to_token_index` + `_SUPPORTED_SIMPLE_ACTIONS` + a thin JS dispatch shim. Any JS-side failure logs and returns `None` — no Python fallback exists. |
 
 ## 4. Selection
 

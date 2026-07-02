@@ -2,7 +2,7 @@
 ISC-14c per-group-same-shape invariant while consulting the cursorless
 bundle for allocation.
 
-Option (b) from docs/BUNDLE_SHAPE_DECISIONS.md OQ3. The Python allocator
+Option (b) from docs/archive/BUNDLE_SHAPE_DECISIONS.md OQ3. The Python allocator
 in `shim/shapes.py:compute_shape_assignments` is the authoritative
 source of the group -> shape mapping (it clusters flagged tokens by
 homophone group id first, then assigns one shape per group). Cursorless's

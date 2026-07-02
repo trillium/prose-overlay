@@ -1,7 +1,7 @@
 # Cursorless Actions Coverage (Layer 7)
 
 > Feature-parity report for `scripts/headless_verify/layer7_cursorless_actions.py`.
-> Companion to `docs/CURSORLESS_FIXTURE_HARNESS_SCOPE.md` (Layer 6 charter).
+> Companion to `docs/archive/CURSORLESS_FIXTURE_HARNESS_SCOPE.md` (Layer 6 charter).
 > Auto-generatable from the layer's own coverage-summary block — the counts
 > at the head of each section are copy-pasted from a fresh run.
 

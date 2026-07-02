@@ -61,7 +61,7 @@ mod.setting(
     desc=(
         "When true, paint a dotted underline under every token whose "
         "lowercase appears in the trillium_talon homophone CSV. Slice A "
-        "of the homophone-UI exploration (docs/HOMOPHONE_UI_PLAN.md) — "
+        "of the homophone-UI exploration (docs/archive/HOMOPHONE_UI_PLAN.md) — "
         "user keep verdict received 2026-06-30, so default is ON. "
         "Toggle at runtime via 'overlay hints homo off'."
     ),
@@ -102,7 +102,7 @@ mod.setting(
         "projection layer bakes; flip on for a session via the "
         "action prose_overlay_set_cursorless_shape_allocator(1). "
         "Slice 3 of docs/BUNDLE_SHAPE_SCOPE.md; see "
-        "docs/BUNDLE_SHAPE_DECISIONS.md OQ3."
+        "docs/archive/BUNDLE_SHAPE_DECISIONS.md OQ3."
     ),
 )
 

@@ -133,7 +133,7 @@ def compute_hat_assignments(
     # `styleName` (fully-qualified) so a pre-2026-07-01 bundle survives
     # (reads `color`), and the post-2026-07-01 bundle preserves the shape
     # suffix on stability round-trips (reads `styleName`). See
-    # docs/BUNDLE_SHAPE_SCOPE.md §6 risk 3 and docs/BUNDLE_SHAPE_DECISIONS.md
+    # docs/BUNDLE_SHAPE_SCOPE.md §6 risk 3 and docs/archive/BUNDLE_SHAPE_DECISIONS.md
     # OQ4 for why this dual-write matters — without it the first run after
     # the bundle bump thrashes every hat because the comparator sees a
     # schema change on `oldAssignments[…].styleName`.

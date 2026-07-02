@@ -47,7 +47,7 @@ history recall) but the common case is one line. Consequences:
 - **Token boundaries = whitespace.** `leading`/`trailing` degenerate to the
   single space BETWEEN tokens (OQ3 resolution in `docs/BUNDLE_REST_SCOPE.md §7`).
 - **No mid-token cursor today.** Cursor is `gap-between-tokens` — see
-  `docs/POTENTIALLY_MISSED.md §L` — which forecloses `character` scope as
+  `docs/archive/POTENTIALLY_MISSED.md §L` — which forecloses `character` scope as
   a first-class primitive until the cursor model widens.
 
 ## §2. Scope catalog
@@ -58,7 +58,7 @@ prefixed with `~/code/cursorless/`.
 | Scope name | Category | Status in prose-overlay | Ref |
 |---|---|---|---|
 | `token` | ✅ shipped | works at token-level via `_WORD_SCOPE_TYPES` set | `cursorless/resolve.py:49`; JS: `js/prose_resolve_targets.js:14424` |
-| `word` | ✅ shipped | JS bundle splits sub-words natively (default since 2026-06-30 F9 flip); Python fallback token-level only | `js/prose_resolve_targets.js:14357`; `docs/FEATURE_PARITY.md §3c` row `[~]`; `docs/SUBWORD_INVESTIGATION.md` |
+| `word` | ✅ shipped | JS bundle splits sub-words natively (default since 2026-06-30 F9 flip); Python fallback token-level only | `js/prose_resolve_targets.js:14357`; `docs/FEATURE_PARITY.md §3c` row `[~]`; `docs/archive/SUBWORD_INVESTIGATION.md` |
 | `identifier` | ✅ shipped | aliases to token in Python fallback; JS bundle ships full handler | `cursorless/resolve.py:49`; JS: `js/prose_resolve_targets.js:14259` |
 | `character` | ✅ shipped (token-level alias) | Python treats character == token; JS handler exists but no shipped action uses it (see §4) | `cursorless/resolve.py:49`; JS: `js/prose_resolve_targets.js:14305`; `docs/CURSORLESS_ACTIONS_COVERAGE.md §4.4` |
 | `sentence` | ✅ shipped | regex `[^.!?]*[^.!?\s][^.!?]*[.!?]*` in Python; JS bundle handler at `:14675` | `cursorless/resolve.py:56`; ISC-4 |
@@ -74,7 +74,7 @@ prefixed with `~/code/cursorless/`.
 | `boundedNonWhitespaceSequence` | 🟡 degenerate | JS handler ships (`js/prose_resolve_targets.js:19219`) but on space-joined prose the bounding never differs from `nonWhitespaceSequence` | ref `docs/BUNDLE_REST_SCOPE.md §1` bundle inventory table |
 | `glyph` | 🟠 applicable, not shipped | JS handler ships in bundle at `:14756`; no grammar wiring, no Python route; see §4 for decision | `docs/BUNDLE_REST_SCOPE.md` (unmentioned surface) |
 | `customRegex` | 🟠 applicable, not shipped | JS handler at `:14747`; no user-facing vocabulary; see §4 | (unmentioned surface) |
-| `character` (mid-token) | 🟠 applicable, not shipped as a distinct scope | requires mid-token cursor model per `docs/POTENTIALLY_MISSED.md §L` | see §4 OQ2 |
+| `character` (mid-token) | 🟠 applicable, not shipped as a distinct scope | requires mid-token cursor model per `docs/archive/POTENTIALLY_MISSED.md §L` | see §4 OQ2 |
 | `section` (markdown headings) | 🟠 applicable-if-multi-line | requires paragraph structure the buffer lacks in the common case; JS bundle would need `sectionLevelOne`..`Six` too | upstream `PartialTargetDescriptor.types.ts:139-145` |
 | Code/tree-sitter: `argumentOrParameter`, `anonymousFunction`, `attribute`, `branch`, `class`, `className`, `collectionItem`, `collectionKey`, `comment`, `private.fieldAccess`, `functionCall`, `functionCallee`, `functionName`, `ifStatement`, `instance`, `list`, `map`, `name`, `namedFunction`, `regularExpression`, `statement`, `type`, `value`, `condition`, `selector`, `private.switchStatementSubject`, `unit` (27 total) | ❌ inapplicable | require language server or tree-sitter grammar; no analogue in prose | upstream `:114-148` |
 | `section` / `sectionLevel{One..Six}` | 🟠/❌ mixed | markdown headings — applicable if multi-line paste/recall; degenerate on the common single-line case | upstream `:139-145` |
@@ -140,7 +140,7 @@ prefixed with `~/code/cursorless/`.
   `_WORD_SCOPE_TYPES` at `cursorless/resolve.py:49`). Cursorless's
   `CharacterScopeHandler` (`~/code/cursorless/packages/cursorless-engine/src/processTargets/modifiers/scopeHandlers/CharacterScopeHandler.ts`)
   is character-granular. Wiring mid-token `character` requires a
-  mid-token cursor render (`docs/POTENTIALLY_MISSED.md §F` — "mid-
+  mid-token cursor render (`docs/archive/POTENTIALLY_MISSED.md §F` — "mid-
   token cursor render") AND a mid-token gap addressing model on the
   buffer side. **Recommend: block on the cursor-model widening;
   currently returns a working token-level result which is not wrong,
@@ -215,14 +215,14 @@ here is `❌ inapplicable` in §2:
   scope? The current alias-to-token behavior is not wrong, but it
   blocks cursorless commands like "take second character air" from
   reaching char-granular semantics. Blocked on mid-token cursor render
-  per `docs/POTENTIALLY_MISSED.md §F`.
+  per `docs/archive/POTENTIALLY_MISSED.md §F`.
 - **OQ3.** [paragraph on multi-line paste] When history-recall lands a
   multi-line buffer, should `paragraph` scope split on blank lines
   (cursorless's `ParagraphScopeHandler` behavior) or keep the
   degenerate whole-buffer behavior for symmetry with the single-line
   case? Behavior differs in JS bundle (splits) vs Python fallback
   (whole buffer) — likely another asymmetric gap per the
-  `docs/SUBWORD_INVESTIGATION.md` precedent.
+  `docs/archive/SUBWORD_INVESTIGATION.md` precedent.
 - **OQ4.** [glyph shipping] Does the composable
   `<user.cursorless_target>` capture actually flow the
   `GlyphScopeType` variant end-to-end? OQ2=YES in

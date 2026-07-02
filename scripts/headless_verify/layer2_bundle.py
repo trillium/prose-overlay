@@ -77,12 +77,12 @@ def run_layer_2() -> None:
 
     # L2.6 — post-2026-07-01 un-strip: shape identifiers survive esbuild's
     # tree-shake into the shipped hat bundle, AND the targets bundle still
-    # ships WordScopeHandler (piggyback probe from docs/SUBWORD_INVESTIGATION.md
+    # ships WordScopeHandler (piggyback probe from docs/archive/SUBWORD_INVESTIGATION.md
     # §1 so a future rebuild that accidentally tree-shakes it out flags
     # here first). If either grep returns 0 the bundle was built from the
     # wrong source (or the tree-shaker aggressively dropped the vocabulary)
     # and the shim can't opt into shape-suffixed style names / sub-word
-    # scope. See docs/BUNDLE_SHAPE_SCOPE.md §3 and docs/SUBWORD_INVESTIGATION.md §1.
+    # scope. See docs/BUNDLE_SHAPE_SCOPE.md §3 and docs/archive/SUBWORD_INVESTIGATION.md §1.
     with test(
         "L2",
         "L2.6",
@@ -105,7 +105,7 @@ def run_layer_2() -> None:
         targets_bundle = (pathlib.Path(HAT_JS).parent / "prose_resolve_targets.js").read_text()
         assert (
             "WordScopeHandler" in targets_bundle
-        ), "WordScopeHandler missing from targets bundle — see docs/SUBWORD_INVESTIGATION.md §1"
+        ), "WordScopeHandler missing from targets bundle — see docs/archive/SUBWORD_INVESTIGATION.md §1"
 
     # L2.7 — 5th arg round-trip. Backward-compat and shape-enabled paths.
     with test(
@@ -193,7 +193,7 @@ process.stdout.write(out);
             ("OrdinalScopeStage", "var OrdinalScopeStage = class"),
             ("RelativeScopeStage", "var RelativeScopeStage = class"),
             ("BoundedNonWhitespaceSequenceStage", "var BoundedNonWhitespaceSequenceStage = class"),
-            # Sub-word substrate — from docs/SUBWORD_INVESTIGATION.md §1.
+            # Sub-word substrate — from docs/archive/SUBWORD_INVESTIGATION.md §1.
             # L2.6 already asserts WordScopeHandler for backward compat;
             # covering here too keeps this test's inventory self-contained.
             ("WordScopeHandler", "var WordScopeHandler = class"),

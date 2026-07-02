@@ -2,7 +2,7 @@
 
 ## 2026-07-01 — Phase 6 wishlist bundle expansion (28 commits + 2 regression heals)
 
-Files: prose_overlay_cursorless.talon, prose_overlay.py, shim/actions_cursorless.py, shim/actions_core.py, shim/actions_js.py, shim/hats_js.py, shim/shape_bridge.py, shim/shapes.py, ui/actions_history.py, js/prose_actions.js, js/prose_allocate_hats.js, scripts/build-js.ts, scripts/headless-verify.py, scripts/headless_verify/{common,layer1,layer1_python,layer2,layer2_bundle,layer3_dispatch,layer4_audit,layer5,layer5_parity}.py, cursorless/resolve.py, docs/BUNDLE_REST_SCOPE.md, docs/BUNDLE_SHAPE_DECISIONS.md, docs/BUNDLE_SHAPE_SCOPE.md, docs/FEATURE_PARITY.md, docs/GRAMMAR_STRUCTURE_PARITY.md, docs/HISTORY_HIDE_RECURSION.md, docs/SCENARIOS.md, MANUAL_VERIFICATION.md, README.md, ISA.md
+Files: prose_overlay_cursorless.talon, prose_overlay.py, shim/actions_cursorless.py, shim/actions_core.py, shim/actions_js.py, shim/hats_js.py, shim/shape_bridge.py, shim/shapes.py, ui/actions_history.py, js/prose_actions.js, js/prose_allocate_hats.js, scripts/build-js.ts, scripts/headless-verify.py, scripts/headless_verify/{common,layer1,layer1_python,layer2,layer2_bundle,layer3_dispatch,layer4_audit,layer5,layer5_parity}.py, cursorless/resolve.py, docs/BUNDLE_REST_SCOPE.md, docs/archive/BUNDLE_SHAPE_DECISIONS.md, docs/BUNDLE_SHAPE_SCOPE.md, docs/FEATURE_PARITY.md, docs/GRAMMAR_STRUCTURE_PARITY.md, docs/archive/HISTORY_HIDE_RECURSION.md, docs/SCENARIOS.md, docs/MANUAL_VERIFICATION.md, README.md, ISA.md
 
 > **Cluster A — Rearrange actions.** `swap <hat> with <hat>` (wishlist #3, commits `c67da0326`+`129a636`+`dc3f985`), `clone <hat>` / `clone up <hat>` (wishlist #12, commit `ee1779e`), `reverse <hat> past <hat>` / `reverse <hat> and <hat>` (wishlist #13, commit `129a636`, atomic-swap semantics). Grammar rides cursorless-talon's composable-target captures; special-case reverseTargets aggregates all indices and swaps in ONE JS call. Cluster A close SHA `7f3d7f0`.
 >
@@ -26,12 +26,12 @@ Files: prose_overlay_cursorless.talon, prose_overlay.py, shim/actions_cursorless
 
 ## 2026-07-01 — session 9162b0ec
 
-Files: docs/HOMOPHONE_SHAPES_PLAN.md, docs/FEATURE_PARITY_REBUTTAL_COMMUNITY.md, docs/FEATURE_PARITY_REBUTTAL_CURSORLESS.md, docs/REBUTTAL_ASSERTIONS.md
+Files: docs/HOMOPHONE_SHAPES_PLAN.md, docs/archive/FEATURE_PARITY_REBUTTAL_COMMUNITY.md, docs/archive/FEATURE_PARITY_REBUTTAL_CURSORLESS.md, docs/archive/REBUTTAL_ASSERTIONS.md
 
 > AI summary pending — check ProjectDocs Handover in next session.
 ## 2026-06-30 — session 6766b4a1
 
-Files: prose_overlay_canvas.py, prose_overlay_actions_cursor.py, prose_overlay_actions_core.py, prose_overlay_cursorless.talon, FALLOW_REPORT.md, PYTHON_REPORT.md, scripts/python-report.sh, prose_overlay_homophones.py, prose_overlay_draw_constants.py, prose_overlay.py
+Files: prose_overlay_canvas.py, prose_overlay_actions_cursor.py, prose_overlay_actions_core.py, prose_overlay_cursorless.talon, FALLOW_REPORT.md, docs/PYTHON_REPORT.md, scripts/python-report.sh, prose_overlay_homophones.py, prose_overlay_draw_constants.py, prose_overlay.py
 
 > AI summary pending — check ProjectDocs Handover in next session.
 ## 2026-06-03 — session d3895255

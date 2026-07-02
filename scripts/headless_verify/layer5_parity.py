@@ -1,6 +1,6 @@
 """Layer 5 — JS resolver smoke coverage (post-Q3 ISC-9 retirement).
 
-For each MANUAL_VERIFICATION.md row whose target dict + buffer + expected
+For each docs/MANUAL_VERIFICATION.md row whose target dict + buffer + expected
 token range can be expressed without Talon's grammar engine, we construct a
 fixture, run the JS resolver in the shipped bundle at
 ``js/prose_resolve_targets.js``, and assert::
@@ -18,7 +18,7 @@ surfaced live.
 
 Rows that require Talon's voice grammar to construct the target dict
 (e.g. cursor-positioning where the parity is action-level not
-resolver-level) stay live-only, documented in ``MANUAL_VERIFICATION.md``
+resolver-level) stay live-only, documented in ``docs/MANUAL_VERIFICATION.md``
 and the FEATURE PARITY doc.
 """
 
@@ -169,7 +169,7 @@ def _smoke_row(
 
     A failure here is one of two things:
       (a) The JS bundle disagrees with `expected` — either a bundle
-          regression or MANUAL_VERIFICATION.md has drifted.
+          regression or docs/MANUAL_VERIFICATION.md has drifted.
       (b) The JS bundle threw on a target shape the prose-side grammar
           would construct — bundle gap; file a follow-up.
     """
@@ -188,14 +188,14 @@ def _smoke_row(
     assert js_result == expected, (
         f"{row_id}: JS resolver disagrees with expected — "
         f"got {js_result!r}, expected {expected!r}. "
-        f"Either the bundle regressed or MANUAL_VERIFICATION.md drifted."
+        f"Either the bundle regressed or docs/MANUAL_VERIFICATION.md drifted."
     )
 
 
 def run_layer_5() -> None:
     print(f"\n=== Layer 5 — JS resolver smoke ({DIM}post-Q3 ISC-9 retirement{RESET}) ===")
 
-    # MANUAL_VERIFICATION.md row 1 — `take air` (primitive decoratedSymbol).
+    # docs/MANUAL_VERIFICATION.md row 1 — `take air` (primitive decoratedSymbol).
     # The action-name differs across rows 1/2/15 but the resolver output is
     # identical for the same target shape, so this row also covers the
     # resolver halves of rows 2 (chuck ball) and the primitive part of

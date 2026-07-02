@@ -287,14 +287,14 @@ def run_layer_1() -> None:
         inst.state.auto_dictation = True
         inst.state.hat_js_fallback = True
         inst.state.hat_js_last_err = "call(7 toks): RuntimeError('stack overflow')"
-        inst.state.hat_assignments = {0: (0, "c", "gray")}
-        inst.state.hat_to_token = {("c", "gray"): 0}
-        inst.state.shape_assignments = {0: "wing"}  # Slice 2 — must also wipe.
+        inst.state.hats.hat_assignments = {0: (0, "c", "gray")}
+        inst.state.hats.hat_to_token = {("c", "gray"): 0}
+        inst.state.hats.shape_assignments = {0: "wing"}  # Slice 2 — must also wipe.
         # Slice A of docs/PHONES_SPEC.md adds two parallel maps that reset()
         # must also clear, otherwise stale cycle state survives an "overlay
         # reset" and the next swap acts on the previous buffer's words.
-        inst.state.next_alt_assignments = {0: "they're"}
-        inst.state.position_assignments = {0: (1, 3)}
+        inst.state.hats.next_alt_assignments = {0: "they're"}
+        inst.state.hats.position_assignments = {0: (1, 3)}
         # Slice C of docs/PHONES_SPEC.md adds homophone_panel_alts; reset()
         # must clear it too so a stale panel from the prior session can't
         # leak into the next.
@@ -323,18 +323,18 @@ def run_layer_1() -> None:
         assert inst.state.hat_js_last_err == "", (
             f"hat_js_last_err should reset to empty; got {inst.state.hat_js_last_err!r}"
         )
-        assert inst.state.hat_assignments == {}
-        assert inst.state.hat_to_token == {}
-        assert inst.state.shape_assignments == {}, (
-            f"shape_assignments not cleared by reset(): {inst.state.shape_assignments!r}"
+        assert inst.state.hats.hat_assignments == {}
+        assert inst.state.hats.hat_to_token == {}
+        assert inst.state.hats.shape_assignments == {}, (
+            f"shape_assignments not cleared by reset(): {inst.state.hats.shape_assignments!r}"
         )
-        assert inst.state.next_alt_assignments == {}, (
+        assert inst.state.hats.next_alt_assignments == {}, (
             f"next_alt_assignments not cleared by reset(): "
-            f"{inst.state.next_alt_assignments!r}"
+            f"{inst.state.hats.next_alt_assignments!r}"
         )
-        assert inst.state.position_assignments == {}, (
+        assert inst.state.hats.position_assignments == {}, (
             f"position_assignments not cleared by reset(): "
-            f"{inst.state.position_assignments!r}"
+            f"{inst.state.hats.position_assignments!r}"
         )
         assert inst.state.homophone_panel_alts == {}, (
             f"homophone_panel_alts not cleared by reset(): "
@@ -423,13 +423,13 @@ def run_layer_1() -> None:
         inst.state.buffer = ProseBuffer()
         inst.state.buffer.add_text("their there")
         inst.state.buffer.set_selection(0, 1)
-        inst.state.shape_assignments = {0: "wing", 1: "wing"}
+        inst.state.hats.shape_assignments = {0: "wing", 1: "wing"}
         inst.state.homophone_panel_alts = {0: {"yellow": "there", "blue": "they're"}}
-        inst.state.next_alt_assignments = {0: "there"}
-        inst.state.position_assignments = {0: (0, 3), 1: (1, 3)}
+        inst.state.hats.next_alt_assignments = {0: "there"}
+        inst.state.hats.position_assignments = {0: (0, 3), 1: (1, 3)}
         inst.state.help_page = 2
         inst.state.flash_state = {"indices": [0], "color": "ff00ff"}
-        inst.state.hat_assignments = {}
+        inst.state.hats.hat_assignments = {}
         inst.state.cursor = 1
 
         # Register the parent + internal packages in sys.modules BEFORE any
@@ -1117,7 +1117,7 @@ def run_layer_1() -> None:
         b.add_text("hello world")  # neither token is a flagged homophone
         tokens = b.get_tokens()
         # Synthetic hat-to-token map (the live action uses
-        # instance.state.hat_to_token populated by _recompute_hats).
+        # instance.state.hats.hat_to_token populated by _recompute_hats).
         synthetic_map = {("h", "gray"): 0, ("w", "gray"): 1}
         idx = synthetic_map.get(("h", "gray"), -1)
         assert idx == 0

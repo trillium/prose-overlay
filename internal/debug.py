@@ -111,7 +111,7 @@ def _snapshot() -> dict:
     tokens = instance.state.buffer.get_tokens()
     # Per-token hat mark: "color-letter" if hatted, "-" if not. Flat dict
     # keyed by str(idx) so JSON-friendly + greppable.
-    hats = instance.state.hat_assignments or {}
+    hats = instance.state.hats.hat_assignments or {}
     per_token_hat = {
         str(i): (f"{hats[i][2]}-{hats[i][1]}" if i in hats else "-")
         for i in range(len(tokens))
@@ -134,7 +134,7 @@ def _snapshot() -> dict:
     # lists explicitly. Keys stringified because Python's json emits int keys
     # as numeric strings anyway; making that explicit prevents jq consumers
     # from having to guard for two shapes across versions.
-    pos_assignments_raw = instance.state.position_assignments or {}
+    pos_assignments_raw = instance.state.hats.position_assignments or {}
     position_assignments_field = {
         str(k): list(v) for k, v in pos_assignments_raw.items()
     }
@@ -142,10 +142,10 @@ def _snapshot() -> dict:
     # shape / next_alt / panel dicts already carry JSON-friendly values
     # (str / dict[str,str]); stringify keys for the same jq-consistency reason.
     shape_assignments_field = {
-        str(k): v for k, v in (instance.state.shape_assignments or {}).items()
+        str(k): v for k, v in (instance.state.hats.shape_assignments or {}).items()
     }
     next_alt_assignments_field = {
-        str(k): v for k, v in (instance.state.next_alt_assignments or {}).items()
+        str(k): v for k, v in (instance.state.hats.next_alt_assignments or {}).items()
     }
     homophone_panel_alts_field = {
         str(k): dict(v) for k, v in (instance.state.homophone_panel_alts or {}).items()

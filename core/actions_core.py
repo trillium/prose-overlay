@@ -118,7 +118,7 @@ def _recompute_hats():
 
     Slice 2 addition (HOMOPHONE_SHAPES_PLAN.md §3): when shapes are enabled
     (static setting OR runtime flag), also recompute
-    ``instance.state.shape_assignments`` — the per-token shape mapping for
+    ``instance.state.hats.shape_assignments`` — the per-token shape mapping for
     flagged homophones. Stable across edits via prior-assignment carryover
     inside ``compute_shape_assignments``.
 
@@ -152,23 +152,23 @@ def _recompute_hats():
         # Slice 3 path: compute shape assignments first, then call the bridge.
         flagged = frozenset(flagged_indices(tokens))
         rev = getattr(instance.state.buffer, "rev", 0)
-        instance.state.shape_assignments = compute_shape_assignments(
+        instance.state.hats.shape_assignments = compute_shape_assignments(
             tokens=tokens,
             flagged=flagged,
             rev=rev,
-            prior=instance.state.shape_assignments,
+            prior=instance.state.hats.shape_assignments,
         )
-        instance.state.hat_assignments = compute_hat_assignments_with_group_shapes(
+        instance.state.hats.hat_assignments = compute_hat_assignments_with_group_shapes(
             tokens=tokens,
-            shape_assignments=instance.state.shape_assignments,
-            old_assignments=instance.state.hat_assignments,
+            shape_assignments=instance.state.hats.shape_assignments,
+            old_assignments=instance.state.hats.hat_assignments,
             cursor_pos=cursor_for_hats,
         )
     else:
         # Pre-Slice-3 default path: letter-hat allocator first (colors-only
         # pool), then the deterministic shape allocator runs independently.
-        instance.state.hat_assignments = compute_hat_assignments(
-            tokens, old_assignments=instance.state.hat_assignments, cursor_pos=cursor_for_hats
+        instance.state.hats.hat_assignments = compute_hat_assignments(
+            tokens, old_assignments=instance.state.hats.hat_assignments, cursor_pos=cursor_for_hats
         )
     instance.state.hat_js_fallback = _hats_js_mod._using_fallback
     instance.state.hat_js_last_err = _hats_js_mod._last_err
@@ -185,15 +185,15 @@ def _recompute_hats():
     # `gray-frame` and `gray-bolt` on the same letter), the last write wins
     # — same collision semantics as pre-Slice-3 when a letter had two hats.
     _reverse: dict[tuple[str, str], int] = {}
-    for idx, (_, letter, style) in instance.state.hat_assignments.items():
+    for idx, (_, letter, style) in instance.state.hats.hat_assignments.items():
         _reverse[(letter, style)] = idx
         dash = style.find("-")
         if dash > 0:
             _reverse[(letter, style[:dash])] = idx
-    instance.state.hat_to_token = _reverse
-    _resolve_state.hat_to_token = instance.state.hat_to_token
+    instance.state.hats.hat_to_token = _reverse
+    _resolve_state.hat_to_token = instance.state.hats.hat_to_token
     _resolve_state.buffer = instance.state.buffer
-    instance.runtime.canvas.set_hat_assignments(instance.state.hat_assignments)
+    instance.runtime.canvas.set_hat_assignments(instance.state.hats.hat_assignments)
 
     # When the bridge path already computed shape_assignments above, skip
     # the second call. Otherwise fall through to the classic post-hat
@@ -202,14 +202,14 @@ def _recompute_hats():
         if shapes_on:
             flagged = frozenset(flagged_indices(tokens))
             rev = getattr(instance.state.buffer, "rev", 0)
-            instance.state.shape_assignments = compute_shape_assignments(
+            instance.state.hats.shape_assignments = compute_shape_assignments(
                 tokens=tokens,
                 flagged=flagged,
                 rev=rev,
-                prior=instance.state.shape_assignments,
+                prior=instance.state.hats.shape_assignments,
             )
         else:
-            instance.state.shape_assignments = {}
+            instance.state.hats.shape_assignments = {}
 
     # Slice A of docs/PHONES_SPEC.md — per-flagged-token cycle state.
     # next_alt_assignments + position_assignments are recomputed on every
@@ -240,20 +240,20 @@ def _recompute_hats():
         pos = current_position_in_group(word)
         if pos is not None:
             new_positions[idx] = pos
-    instance.state.next_alt_assignments = new_next_alt
-    instance.state.position_assignments = new_positions
+    instance.state.hats.next_alt_assignments = new_next_alt
+    instance.state.hats.position_assignments = new_positions
 
     # Slice C of docs/PHONES_SPEC.md — per-shape-hatted-token panel.
-    # compute_panel_alts walks instance.state.shape_assignments and builds the
+    # compute_panel_alts walks instance.state.hats.shape_assignments and builds the
     # color → alt_word mapping that the panel renderer paints and the
     # color-addressed swap action looks up. Cheap (O(shape_count) with
     # small constants); no memoization needed for the same reason as
     # next_alt_assignments above.
-    if shapes_on and instance.state.shape_assignments:
+    if shapes_on and instance.state.hats.shape_assignments:
         instance.state.homophone_panel_alts = compute_panel_alts(
             tokens=tokens,
             flagged=flagged_for_cycle,
-            shape_assignments=instance.state.shape_assignments,
+            shape_assignments=instance.state.hats.shape_assignments,
         )
     else:
         instance.state.homophone_panel_alts = {}
@@ -283,4 +283,4 @@ def _hat_to_index(letter: str, color: str = "gray") -> int:
     that's actually visible. Color defaults to "gray" — the no-prefix case.
     Returns -1 if the (letter, color) pair is not currently assigned.
     """
-    return instance.state.hat_to_token.get((letter.lower(), color), -1)
+    return instance.state.hats.hat_to_token.get((letter.lower(), color), -1)

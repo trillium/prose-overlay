@@ -36,6 +36,39 @@ if TYPE_CHECKING:  # pragma: no cover — only for static analysis
 
 
 @dataclass
+class _HatState:
+    """Hat-related state cluster — grouped 2026-07-02 per OPUS §6.
+
+    Previously five flat fields on _State; consolidated so 'what is
+    hat state' is one grep instead of five. Every field mutable in
+    place (dict.clear() / dict.update() work fine).
+
+    - hat_assignments: token_idx -> (color, letter, prose_color) — computed
+      by core.actions_core._recompute_hats via core.hats_js allocator.
+    - hat_to_token: (letter, prose_color) -> token_idx — reverse lookup
+      for the resolver bridge (core.targets_js reads it via
+      _resolve_state.hat_to_token, which is a DIFFERENT copy on
+      internal.resolve_state._ResolveState).
+    - shape_assignments: Slice 2 of HOMOPHONE_SHAPES_PLAN.md §3 —
+      token_idx -> shape_name for flagged homophones. Computed by
+      core.shapes.compute_shape_assignments, called from _recompute_hats
+      whenever shapes are enabled. Parallel to hat_assignments per §4.1.
+    - next_alt_assignments / position_assignments: Slice A of
+      docs/PHONES_SPEC.md — per-flagged-token group state used by the
+      cycling swap (Scenarios 1+2) and the segmented underline
+      (Scenario 3). Computed by core.actions_core._recompute_hats from
+      internal.homophones.next_in_group / current_position_in_group.
+      Both maps key on the same token_idx as shape_assignments and live
+      in parallel to it. Tokens not flagged as homophones never appear.
+    """
+    hat_assignments: dict = field(default_factory=dict)
+    hat_to_token: dict = field(default_factory=dict)
+    shape_assignments: dict = field(default_factory=dict)
+    next_alt_assignments: dict = field(default_factory=dict)
+    position_assignments: dict = field(default_factory=dict)
+
+
+@dataclass
 class _State:
     """Pure-data half of ``ProseOverlayState``.
 
@@ -47,28 +80,7 @@ class _State:
     """
 
     buffer: Any = None  # ProseBuffer (opaque data surface)
-    hat_assignments: dict = field(default_factory=dict)
-    hat_to_token: dict = field(default_factory=dict)
-    # Slice 2 of HOMOPHONE_SHAPES_PLAN.md §3 — token_idx -> shape_name
-    # for currently flagged homophone tokens. Computed by
-    # shim.shapes.compute_shape_assignments, called from
-    # shim.actions_core._recompute_hats whenever shapes are enabled.
-    # Parallel to (not co-mingled with) hat_assignments per §4.1.
-    shape_assignments: dict = field(default_factory=dict)
-    # Slice A of docs/PHONES_SPEC.md — per-flagged-token group state used
-    # by the cycling swap (Scenarios 1+2) and the segmented underline
-    # (Scenario 3). Computed by shim.actions_core._recompute_hats from
-    # internal.homophones.next_in_group / current_position_in_group.
-    # Both maps key on the same token_idx as shape_assignments and live
-    # in parallel to it (not co-mingled) per the same layering rule used
-    # for hat_assignments vs shape_assignments.
-    #
-    # next_alt_assignments[idx]    = next-cycle word for the token at idx
-    # position_assignments[idx]    = (active_idx, group_size) in the
-    #                                 token's homophone group
-    # Tokens not flagged as homophones never appear in either dict.
-    next_alt_assignments: dict = field(default_factory=dict)
-    position_assignments: dict = field(default_factory=dict)
+    hats: _HatState = field(default_factory=_HatState)
     # Slice C of docs/PHONES_SPEC.md — per-shape-hatted-token color
     # mapping for the expanded panel (Scenario 4). Computed by
     # shim.actions_core._recompute_hats via shim.shapes.compute_panel_alts.
@@ -181,11 +193,7 @@ class ProseOverlayState:
         """
         if self.state.buffer is not None:
             self.state.buffer.clear()
-        self.state.hat_assignments = {}
-        self.state.hat_to_token = {}
-        self.state.shape_assignments = {}
-        self.state.next_alt_assignments = {}
-        self.state.position_assignments = {}
+        self.state.hats = _HatState()
         self.state.homophone_panel_alts = {}
         self.state.target_window_title = ""
         self.state.target_recall_name = None

@@ -122,6 +122,19 @@ class _State:
     window_scoped: bool = False
     homophone_hint: bool = False
     homophone_shapes: bool = False
+    # Runtime toggle for homophone shape hats — the OR-partner of the
+    # static ``homophone_shapes`` field above. Mutated by the voice
+    # command ``overlay shapes homo on/off`` via
+    # ``shim.shapes.set_shapes_enabled``. The draw path
+    # (``ui/layout_root.py``) ORs both — either path turns shapes on;
+    # BOTH must be False for shapes to be off. Hoisted from a
+    # module-level global in ``shim/shapes.py`` on 2026-07-02 so the
+    # runtime and static flags live in the same namespace (single
+    # source of truth). Default OFF matches the static setting default
+    # and closes the 2026-07-01 default-flip regression (commit
+    # 2afc173) where the module global stayed True while the static
+    # setting went False.
+    shapes_enabled: bool = False
 
 
 @dataclass
@@ -212,6 +225,7 @@ class ProseOverlayState:
         self.state.window_scoped = False
         self.state.homophone_hint = False
         self.state.homophone_shapes = False
+        self.state.shapes_enabled = False
         if self.runtime.viewport is not None:
             self.runtime.viewport.set_scroll_offset(0)
 

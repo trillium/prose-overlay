@@ -35,32 +35,55 @@ import os
 import xml.etree.ElementTree as ET
 
 # ---------------------------------------------------------------------------
-# Runtime toggle — mirrors the prose_overlay_homophones._hint_enabled pattern
+# Runtime toggle — proxies through ``instance.state.shapes_enabled``
 # ---------------------------------------------------------------------------
-# Talon DOES have a public live-setter (`ctx.settings["user.foo"] = value`
-# on a Context object), but that path is CONTEXT-scoped — the value reverts
-# when the owning context deactivates. These toggles want process-global
-# session semantics (one toggle persists across overlay show/hide cycles),
-# so a module-level flag is the right tool for THIS toggle specifically.
-# The voice command `overlay shapes homo on/off` mutates this flag. The draw
-# module ORs both (static `user.prose_overlay_homophone_shapes` setting OR
-# this runtime flag) so either path turns shapes on — meaning BOTH must be
-# False for shapes to actually be off.
+# The voice command ``overlay shapes homo on/off`` mutates this flag; the
+# draw path ORs it against the static ``user.prose_overlay_homophone_shapes``
+# setting (mirrored onto ``instance.state.homophone_shapes`` at recompute
+# time), so either path turns shapes on and BOTH must be False for shapes
+# to be off.
+#
 # Default OFF as of 2026-07-01. The static setting was flipped True → False
-# in commit 7358bfe (2026-07-01 09:18) but this runtime-flag default was
-# missed, so shapes stayed painted on live overlays regardless of the static
-# setting. Toggle on at runtime via `overlay shapes homo on` (voice) or by
-# flipping the static setting in a user override.
-_shapes_enabled: bool = False
+# in commit 7358bfe (2026-07-01 09:18) but the prior runtime-flag default
+# was missed, so shapes stayed painted on live overlays regardless of the
+# static setting (commit 2afc173 fixed that flag; hoisting the whole toggle
+# into ``instance.state`` on 2026-07-02 removed the split-namespace risk
+# for good). Toggle on at runtime via ``overlay shapes homo on`` (voice)
+# or by flipping the static setting in a user override.
+#
+# The lazy import inside the accessors is intentional — keeps top-level
+# ``shim/shapes.py`` from becoming an eager transitive dependency of the
+# many callers of ``internal/instance.py``. When this module is loaded
+# outside its parent package (headless verify via
+# ``spec_from_file_location``), the relative import raises ``ImportError``
+# / ``ValueError``; we fall back to a private module-level cache so the
+# accessors stay round-trippable under test. In the live Talon process
+# the fallback is never touched — ``instance.state.shapes_enabled`` is
+# the sole source of truth.
+_headless_fallback_enabled: bool = False
 
 
 def set_shapes_enabled(v: bool) -> None:
-    global _shapes_enabled
-    _shapes_enabled = bool(v)
+    """Runtime toggle for homophone shape hats. OR'd at draw time with the
+    static ``user.prose_overlay_homophone_shapes`` setting; either path
+    turns shapes on.
+    """
+    try:
+        from ..internal.instance import instance
+    except (ImportError, ValueError):
+        global _headless_fallback_enabled
+        _headless_fallback_enabled = bool(v)
+        return
+    instance.state.shapes_enabled = bool(v)
 
 
 def shapes_enabled() -> bool:
-    return _shapes_enabled
+    """Return the runtime shape-hat toggle. See ``set_shapes_enabled``."""
+    try:
+        from ..internal.instance import instance
+    except (ImportError, ValueError):
+        return _headless_fallback_enabled
+    return bool(instance.state.shapes_enabled)
 
 
 # ---------------------------------------------------------------------------

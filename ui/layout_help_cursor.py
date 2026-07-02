@@ -145,6 +145,7 @@ from ..internal.draw_constants import (
     TOKEN_GAP_X,
 )
 from .layout import CursorLayout, HelpLayout, HelpRow, Rect
+from .layout_rowflow import _flow_rows
 
 
 # ---------------------------------------------------------------------------
@@ -375,33 +376,10 @@ def build_help_layout(
 # ---------------------------------------------------------------------------
 
 
-def _flow_rows(
-    token_widths: list[float],
-    max_w: float,
-) -> list[list[tuple[int, float]]]:
-    """Wrap ``token_widths`` into rows that fit ``max_w`` px each.
-
-    MUST match ``ui/layout_tokens.py:_flow_rows`` and
-    ``ui/draw_tokens.py:_flow_layout`` exactly — the cursor position
-    depends on which row each token lands on. Duplicated (not imported)
-    to keep this module's import graph clean; a Move 4e follow-up will
-    consolidate all callers onto a single ``layout_rowflow`` helper.
-    """
-    rows: list[list[tuple[int, float]]] = []
-    current: list[tuple[int, float]] = []
-    current_w = 0.0
-    for i, tw in enumerate(token_widths):
-        needed = tw + (TOKEN_GAP_X if current else 0.0)
-        if current and current_w + needed > max_w:
-            rows.append(current)
-            current = [(i, tw)]
-            current_w = tw
-        else:
-            current.append((i, tw))
-            current_w += needed
-    if current:
-        rows.append(current)
-    return rows
+# Row wrap — the canonical ``_flow_rows`` now lives in
+# ``ui/layout_rowflow.py`` (Move 4e). Re-imported at module top so the
+# cursor position math still uses the same wrap semantics as the token
+# builder.
 
 
 def build_cursor_layout(

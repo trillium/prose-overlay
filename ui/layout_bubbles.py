@@ -109,65 +109,27 @@ from ..internal.draw_constants import (
     BUBBLE_ROW_H,
     BUBBLE_SHAPE_SCALE,
     BUBBLE_TOP_GAP,
+    SHAPE_NATIVE_H as _SHAPE_NATIVE_H,
+    SHAPE_NATIVE_W as _SHAPE_NATIVE_W,
     TOKEN_GAP_X,
 )
 from .layout import BubbleLayout
-
-# ---------------------------------------------------------------------------
-# Shape footprint — hard-coded to match ui/draw_panels.py's constants. The
-# native SVG viewBox is 12x9 (see shim/shapes.py:_SVG_W / _SVG_H). Hard-coded
-# here rather than imported because shim/shapes.py guards Skia imports behind
-# a try/except and we don't want to entangle the pure builder's import time
-# with Skia availability. ui/draw_panels.py already does the same trick.
-# ---------------------------------------------------------------------------
-
-_SHAPE_NATIVE_W = 12.0
-_SHAPE_NATIVE_H = 9.0
+from .layout_rowflow import _flow_rows
 
 
 # ---------------------------------------------------------------------------
-# Row wrap — must match ui/layout_tokens.py:_flow_rows exactly so bubbles line
-# up with the token x positions the paint pass will draw. We deliberately
-# duplicate the routine here (instead of importing) so this module can be
-# unit-tested standalone with a clean import graph — a Move 4e refactor will
-# consolidate both callers onto a single ``layout_rowflow`` helper.
+# Shape footprint — the intrinsic SVG viewBox dimensions live in
+# ``internal.draw_constants`` (Move 4e). Aliased above with the private
+# ``_SHAPE_NATIVE_*`` names so the existing local references keep
+# working; ``ui/paint_ops.py`` mirrors the same alias.
 # ---------------------------------------------------------------------------
 
 
-def _flow_rows(
-    token_widths: list[float],
-    max_w: float,
-) -> list[list[tuple[int, float]]]:
-    """Wrap ``token_widths`` into rows that fit ``max_w`` px each.
-
-    Emits one row per line of the paint grid. Each row is a list of
-    ``(token_idx, width)`` pairs in left-to-right order.
-
-    Semantics MUST match ``ui/layout_tokens.py:_flow_rows`` and
-    ``ui/draw_tokens.py:_flow_layout``:
-
-    * A token that alone exceeds ``max_w`` still occupies its own row
-      (no truncation, no split).
-    * The between-token gap is ``TOKEN_GAP_X``; ADDED only when the
-      row already has a token in it. First-token width is measured
-      without a leading gap.
-    * A trailing partially-filled row is flushed at the end.
-    """
-    rows: list[list[tuple[int, float]]] = []
-    current: list[tuple[int, float]] = []
-    current_w = 0.0
-    for i, tw in enumerate(token_widths):
-        needed = tw + (TOKEN_GAP_X if current else 0.0)
-        if current and current_w + needed > max_w:
-            rows.append(current)
-            current = [(i, tw)]
-            current_w = tw
-        else:
-            current.append((i, tw))
-            current_w += needed
-    if current:
-        rows.append(current)
-    return rows
+# ---------------------------------------------------------------------------
+# Row wrap — the canonical ``_flow_rows`` now lives in
+# ``ui/layout_rowflow.py`` (Move 4e). Re-imported above so bubbles keep
+# lining up with the token positions the paint pass draws.
+# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------

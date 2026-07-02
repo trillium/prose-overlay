@@ -14,9 +14,7 @@ from .ui import draw as _draw_mod_ref
 from .internal.state import ProseBuffer
 from .internal.viewport import Viewport
 from ...utils.overlay_kit import DismissibleOverlay
-from .cursorless.resolve import (
-    _state as _resolve_state,
-)
+from .internal.resolve_state import _state as _resolve_state
 from .internal.instance import instance
 from .shim.actions_core import _recompute_hats, _sync_tags, _hat_to_index
 from .internal import trail  # noqa: F401

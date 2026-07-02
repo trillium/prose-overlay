@@ -9,7 +9,7 @@ Never imports prose_overlay.py.
 from talon import Module, cron, ui
 
 from ..internal.instance import instance
-from ..cursorless.resolve import _state as _resolve_state
+from ..internal.resolve_state import _state as _resolve_state
 from ..shim.actions_core import _recompute_hats, _hat_to_index
 from .actions_flash import _flash_tokens, _action_color
 

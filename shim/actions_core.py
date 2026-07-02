@@ -17,9 +17,7 @@ from .hats_js import compute_hat_assignments
 from . import hats_js as _hats_js_mod
 from .shape_bridge import compute_hat_assignments_with_group_shapes
 from .shapes import compute_shape_assignments, shapes_enabled, compute_panel_alts
-from ..cursorless.resolve import (
-    _state as _resolve_state,
-)
+from ..internal.resolve_state import _state as _resolve_state
 from ..internal.homophones import (
     flagged_indices,
     next_in_group,

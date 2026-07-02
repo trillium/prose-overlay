@@ -213,25 +213,43 @@ def _load_python_resolver():
     # the talon module — Layer 3's stub doesn't carry .settings.
     sys.modules["talon"].settings = _StubSettings()
 
-    # The resolver does `from .surrounding_pair import …` — we stand up
-    # the `cursorless` package with __path__ pointing at the actual
-    # directory, register the surrounding-pair module inside it under
-    # the package-qualified name, then load the resolver. Using the
-    # REAL package name (rather than a synthetic one) keeps relative
-    # imports working with no rewrites.
-    pkg_name = "cursorless"
-    if pkg_name not in sys.modules:
-        pkg = types.ModuleType(pkg_name)
-        pkg.__path__ = [str(REPO / "cursorless")]
-        sys.modules[pkg_name] = pkg
+    # The resolver does `from .surrounding_pair import …` (relative
+    # inside cursorless/) plus `from ..internal.resolve_state import
+    # _state` (up one level, into the sibling internal/ package). We
+    # stand up a synthetic top-level parent package so both relative
+    # imports resolve — cursorless and internal both live under it,
+    # each with __path__ pointing at the real directory.
+    parent_name = "prose_overlay_test_pkg"
+    if parent_name not in sys.modules:
+        parent = types.ModuleType(parent_name)
+        parent.__path__ = [str(REPO)]
+        sys.modules[parent_name] = parent
+
+        cursorless_pkg = types.ModuleType(f"{parent_name}.cursorless")
+        cursorless_pkg.__path__ = [str(REPO / "cursorless")]
+        sys.modules[f"{parent_name}.cursorless"] = cursorless_pkg
+
+        internal_pkg = types.ModuleType(f"{parent_name}.internal")
+        internal_pkg.__path__ = [str(REPO / "internal")]
+        sys.modules[f"{parent_name}.internal"] = internal_pkg
 
         sp_spec = importlib.util.spec_from_file_location(
-            f"{pkg_name}.surrounding_pair",
+            f"{parent_name}.cursorless.surrounding_pair",
             REPO / "cursorless" / "surrounding_pair.py",
         )
         sp_mod = importlib.util.module_from_spec(sp_spec)
         sp_spec.loader.exec_module(sp_mod)
-        sys.modules[f"{pkg_name}.surrounding_pair"] = sp_mod
+        sys.modules[f"{parent_name}.cursorless.surrounding_pair"] = sp_mod
+
+        rs_spec = importlib.util.spec_from_file_location(
+            f"{parent_name}.internal.resolve_state",
+            REPO / "internal" / "resolve_state.py",
+        )
+        rs_mod = importlib.util.module_from_spec(rs_spec)
+        rs_spec.loader.exec_module(rs_mod)
+        sys.modules[f"{parent_name}.internal.resolve_state"] = rs_mod
+
+    pkg_name = f"{parent_name}.cursorless"
 
     resolver_name = f"{pkg_name}.resolve"
     if resolver_name in sys.modules:

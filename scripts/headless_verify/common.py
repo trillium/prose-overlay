@@ -21,7 +21,7 @@ STATE_PY = REPO / "internal" / "state.py"
 HAT_JS = REPO / "js" / "prose_allocate_hats.js"
 ACTIONS_JS = REPO / "js" / "prose_actions.js"
 RESOLVE_JS = REPO / "js" / "prose_resolve_targets.js"
-TEST_DRIVER_PY = REPO / "ui" / "test_driver.py"
+TEST_DRIVER_PY = REPO / "ui" / "render" / "test_driver.py"
 
 # ---------------------------------------------------------------------------
 # Terminal formatting

@@ -365,7 +365,7 @@ def run_layer_1() -> None:
         )
         # Also verify the persistence file name matches the docstring
         # promise made in visibility's reset() docstring.
-        vis_src = (REPO / "ui" / "actions_visibility.py").read_text()
+        vis_src = (REPO / "ui" / "actions" / "visibility.py").read_text()
         assert "~/.talon/prose_overlay_history.json" in vis_src, (
             "reset() docstring must name the on-disk path so users can "
             "find + manually nuke it"
@@ -382,7 +382,7 @@ def run_layer_1() -> None:
         #
         # internal/debug.py imports:
         #   from .instance import instance
-        #   from ..ui import draw as dm
+        #   from ..ui.render import draw as dm
         #   from . import homophones as _h
         # ...at CALL time inside _snapshot(). We can't use
         # spec_from_file_location for internal/debug.py directly because
@@ -403,9 +403,13 @@ def run_layer_1() -> None:
         _internal_pkg.__path__ = []
         _ui_pkg = _types.ModuleType("po_debug_pkg.ui")
         _ui_pkg.__path__ = []
+        # Q9: ui.render is a subpackage now — debug.py does
+        # `from ..ui.render import draw as dm`.
+        _ui_render_pkg = _types.ModuleType("po_debug_pkg.ui.render")
+        _ui_render_pkg.__path__ = []
 
-        # Stub `ui.draw` — _snapshot() only touches `dm._hints_hidden_by_overflow`.
-        _ui_draw_stub = _types.ModuleType("po_debug_pkg.ui.draw")
+        # Stub `ui.render.draw` — _snapshot() only touches `dm._hints_hidden_by_overflow`.
+        _ui_draw_stub = _types.ModuleType("po_debug_pkg.ui.render.draw")
         _ui_draw_stub._hints_hidden_by_overflow = False
 
         # Stub `homophones` — _snapshot() only calls flagged_indices(tokens).
@@ -469,14 +473,16 @@ def run_layer_1() -> None:
 
         _internal_pkg.instance = _inst_stub
         _internal_pkg.homophones = _homophones_stub
-        _ui_pkg.draw = _ui_draw_stub
+        _ui_pkg.render = _ui_render_pkg
+        _ui_render_pkg.draw = _ui_draw_stub
 
         _sys.modules["po_debug_pkg"] = _pkg
         _sys.modules["po_debug_pkg.internal"] = _internal_pkg
         _sys.modules["po_debug_pkg.internal.instance"] = _inst_stub
         _sys.modules["po_debug_pkg.internal.homophones"] = _homophones_stub
         _sys.modules["po_debug_pkg.ui"] = _ui_pkg
-        _sys.modules["po_debug_pkg.ui.draw"] = _ui_draw_stub
+        _sys.modules["po_debug_pkg.ui.render"] = _ui_render_pkg
+        _sys.modules["po_debug_pkg.ui.render.draw"] = _ui_draw_stub
 
         debug_spec = importlib.util.spec_from_file_location(
             "po_debug_pkg.internal.debug",
@@ -1464,7 +1470,7 @@ def run_layer_1() -> None:
     import json as _json
     layout_spec = importlib.util.spec_from_file_location(
         "po_ui_layout",
-        REPO / "ui" / "layout.py",
+        REPO / "ui" / "render" / "layout.py",
     )
     layout_mod = importlib.util.module_from_spec(layout_spec)
     # Register in sys.modules BEFORE exec_module — required because the
@@ -1650,10 +1656,18 @@ def run_layer_1() -> None:
     # and the max_visible_rows viewport trim.
     # -----------------------------------------------------------------------
 
-    # Load ui/layout_tokens.py under a synthetic package tree so its
-    # relative imports (`from ..internal.draw_constants import ...` and
+    # Load ui/render/layout_tokens.py under a synthetic package tree so its
+    # relative imports (`from ...internal.draw_constants import ...` and
     # `from .layout import ...`) resolve without pulling talon in.
     # Same trick the shape_bridge and debug L1 tests use above.
+    #
+    # Q9 (2026-07-02): the ui/ layer split into ui/actions/ and
+    # ui/render/. All layout* / paint* / draw* / help / history_panel /
+    # canvas / test_driver modules live under ui/render/ now, so the
+    # synthetic tree registers a real `po_lt_pkg.ui.render` package and
+    # every subsequent spec_from_file_location call names
+    # `po_lt_pkg.ui.render.<module>`. The 3-dot relative imports inside
+    # those files then walk: render → ui → po_lt_pkg → internal.
     import types as _types_lt
     _lt_pkg = _types_lt.ModuleType("po_lt_pkg")
     _lt_pkg.__path__ = []
@@ -1661,9 +1675,12 @@ def run_layer_1() -> None:
     _lt_internal_pkg.__path__ = []
     _lt_ui_pkg = _types_lt.ModuleType("po_lt_pkg.ui")
     _lt_ui_pkg.__path__ = []
+    _lt_ui_render_pkg = _types_lt.ModuleType("po_lt_pkg.ui.render")
+    _lt_ui_render_pkg.__path__ = []
     _sys.modules["po_lt_pkg"] = _lt_pkg
     _sys.modules["po_lt_pkg.internal"] = _lt_internal_pkg
     _sys.modules["po_lt_pkg.ui"] = _lt_ui_pkg
+    _sys.modules["po_lt_pkg.ui.render"] = _lt_ui_render_pkg
 
     # Constants module — used by layout_tokens for the geometry constants.
     dc_spec_lt = importlib.util.spec_from_file_location(
@@ -1676,31 +1693,31 @@ def run_layer_1() -> None:
 
     # ui/layout.py — the dataclass tree, imported by layout_tokens.
     layout_spec_lt = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.layout",
-        REPO / "ui" / "layout.py",
+        "po_lt_pkg.ui.render.layout",
+        REPO / "ui" / "render" / "layout.py",
     )
     layout_mod_lt = importlib.util.module_from_spec(layout_spec_lt)
-    _sys.modules["po_lt_pkg.ui.layout"] = layout_mod_lt
+    _sys.modules["po_lt_pkg.ui.render.layout"] = layout_mod_lt
     layout_spec_lt.loader.exec_module(layout_mod_lt)
 
     # ui/layout_rowflow.py — Move 4e's canonical row-wrap helper. Every
     # layout_* builder loaded below imports ``_flow_rows`` from here, so
     # it must register in the synthetic package tree first.
     lrf_spec_lt = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.layout_rowflow",
-        REPO / "ui" / "layout_rowflow.py",
+        "po_lt_pkg.ui.render.layout_rowflow",
+        REPO / "ui" / "render" / "layout_rowflow.py",
     )
     lrf_mod_lt = importlib.util.module_from_spec(lrf_spec_lt)
-    _sys.modules["po_lt_pkg.ui.layout_rowflow"] = lrf_mod_lt
+    _sys.modules["po_lt_pkg.ui.render.layout_rowflow"] = lrf_mod_lt
     lrf_spec_lt.loader.exec_module(lrf_mod_lt)
 
     # ui/layout_tokens.py — the builder under test.
     lt_spec = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.layout_tokens",
-        REPO / "ui" / "layout_tokens.py",
+        "po_lt_pkg.ui.render.layout_tokens",
+        REPO / "ui" / "render" / "layout_tokens.py",
     )
     lt_mod = importlib.util.module_from_spec(lt_spec)
-    _sys.modules["po_lt_pkg.ui.layout_tokens"] = lt_mod
+    _sys.modules["po_lt_pkg.ui.render.layout_tokens"] = lt_mod
     lt_spec.loader.exec_module(lt_mod)
 
     # Alias for concision — L1 test bodies below use `_build` heavily.
@@ -2020,11 +2037,11 @@ def run_layer_1() -> None:
     # pulling talon in. Reuse the po_lt_pkg tree — draw_constants and
     # ui.layout are already loaded under it.
     lb_spec = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.layout_bubbles",
-        REPO / "ui" / "layout_bubbles.py",
+        "po_lt_pkg.ui.render.layout_bubbles",
+        REPO / "ui" / "render" / "layout_bubbles.py",
     )
     lb_mod = importlib.util.module_from_spec(lb_spec)
-    _sys.modules["po_lt_pkg.ui.layout_bubbles"] = lb_mod
+    _sys.modules["po_lt_pkg.ui.render.layout_bubbles"] = lb_mod
     lb_spec.loader.exec_module(lb_mod)
 
     # Alias for concision.
@@ -2514,11 +2531,11 @@ def run_layer_1() -> None:
     # by layout_tokens / layout_bubbles above. draw_constants and ui.layout
     # are already loaded under po_lt_pkg.
     lo_spec = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.layout_overlays",
-        REPO / "ui" / "layout_overlays.py",
+        "po_lt_pkg.ui.render.layout_overlays",
+        REPO / "ui" / "render" / "layout_overlays.py",
     )
     lo_mod = importlib.util.module_from_spec(lo_spec)
-    _sys.modules["po_lt_pkg.ui.layout_overlays"] = lo_mod
+    _sys.modules["po_lt_pkg.ui.render.layout_overlays"] = lo_mod
     lo_spec.loader.exec_module(lo_mod)
 
     # Aliases for concision.
@@ -2921,11 +2938,11 @@ def run_layer_1() -> None:
     # -----------------------------------------------------------------------
 
     lhc_spec = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.layout_help_cursor",
-        REPO / "ui" / "layout_help_cursor.py",
+        "po_lt_pkg.ui.render.layout_help_cursor",
+        REPO / "ui" / "render" / "layout_help_cursor.py",
     )
     lhc_mod = importlib.util.module_from_spec(lhc_spec)
-    _sys.modules["po_lt_pkg.ui.layout_help_cursor"] = lhc_mod
+    _sys.modules["po_lt_pkg.ui.render.layout_help_cursor"] = lhc_mod
     lhc_spec.loader.exec_module(lhc_mod)
 
     _build_help = lhc_mod.build_help_layout
@@ -3535,11 +3552,11 @@ def run_layer_1() -> None:
 
     # Now load the orchestrator itself.
     lr_spec = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.layout_root",
-        REPO / "ui" / "layout_root.py",
+        "po_lt_pkg.ui.render.layout_root",
+        REPO / "ui" / "render" / "layout_root.py",
     )
     lr_mod = importlib.util.module_from_spec(lr_spec)
-    _sys.modules["po_lt_pkg.ui.layout_root"] = lr_mod
+    _sys.modules["po_lt_pkg.ui.render.layout_root"] = lr_mod
     lr_spec.loader.exec_module(lr_mod)
 
     _compose_layout = lr_mod.layout
@@ -3996,22 +4013,22 @@ def run_layer_1() -> None:
     # registered under po_lt_pkg.internal.draw_constants; talon.ui needs
     # a lightweight stub before execute() is called (see below).
     po_spec = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.paint_ops",
-        REPO / "ui" / "paint_ops.py",
+        "po_lt_pkg.ui.render.paint_ops",
+        REPO / "ui" / "render" / "paint_ops.py",
     )
     po_mod = importlib.util.module_from_spec(po_spec)
-    _sys.modules["po_lt_pkg.ui.paint_ops"] = po_mod
+    _sys.modules["po_lt_pkg.ui.render.paint_ops"] = po_mod
     po_spec.loader.exec_module(po_mod)
 
     # paint_build.py — pure builders. Depends on paint_ops (already
     # loaded above) + ui.layout (registered earlier). Constants inside
     # to_paint_ops are lazily imported the same way as before.
     po_build_spec = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.paint_build",
-        REPO / "ui" / "paint_build.py",
+        "po_lt_pkg.ui.render.paint_build",
+        REPO / "ui" / "render" / "paint_build.py",
     )
     po_build_mod = importlib.util.module_from_spec(po_build_spec)
-    _sys.modules["po_lt_pkg.ui.paint_build"] = po_build_mod
+    _sys.modules["po_lt_pkg.ui.render.paint_build"] = po_build_mod
     po_build_spec.loader.exec_module(po_build_mod)
 
     # paint_execute.py — Skia sink. Depends on paint_ops (loaded above).
@@ -4019,11 +4036,11 @@ def run_layer_1() -> None:
     # so the module loads cleanly here; we set up the stubs below before
     # any execute() dispatch tests run.
     po_exec_spec = importlib.util.spec_from_file_location(
-        "po_lt_pkg.ui.paint_execute",
-        REPO / "ui" / "paint_execute.py",
+        "po_lt_pkg.ui.render.paint_execute",
+        REPO / "ui" / "render" / "paint_execute.py",
     )
     po_exec_mod = importlib.util.module_from_spec(po_exec_spec)
-    _sys.modules["po_lt_pkg.ui.paint_execute"] = po_exec_mod
+    _sys.modules["po_lt_pkg.ui.render.paint_execute"] = po_exec_mod
     po_exec_spec.loader.exec_module(po_exec_mod)
 
     _RectOp = po_mod.RectOp
@@ -4034,7 +4051,7 @@ def run_layer_1() -> None:
     _execute = po_exec_mod.execute
 
     # ui.layout dataclasses — reuse the already-loaded module.
-    _po_layout = _sys.modules["po_lt_pkg.ui.layout"]
+    _po_layout = _sys.modules["po_lt_pkg.ui.render.layout"]
     _Rect_layout = _po_layout.Rect  # frozen geometry Rect (Move 4)
     _LayoutModelPO = _po_layout.LayoutModel
     _TokenLayout = _po_layout.TokenLayout
@@ -4603,32 +4620,25 @@ def run_layer_1() -> None:
     # sys.modules that record their calls into the canvas log.
 
     # utils.overlay_kit stub — provides draw_rounded_rect. The sink
-    # imports it via `from ....utils.overlay_kit import draw_rounded_rect`,
-    # which resolves relative to the module's `po_lt_pkg.ui.paint_ops`
-    # position (4-dots-up = the top-level root that hosts the fake
-    # `trillium_talon` package tree). Under the L1 test harness the module
+    # imports it via `from .....utils.overlay_kit import draw_rounded_rect`
+    # (Q9 bumped the dot count from 4 to 5 after ui/ split into
+    # ui/actions/ + ui/render/). Under the L1 test harness the module
     # was loaded via spec_from_file_location so relative imports use
-    # `__package__` = "po_lt_pkg.ui". Four dots up from `po_lt_pkg.ui.paint_ops`
-    # is the ANCHOR — Python's importlib requires those parent packages to
-    # exist as module objects to resolve the relative path. We supply them
-    # as empty ModuleType shells + register a fake `utils.overlay_kit`
-    # under the same anchor.
+    # `__package__` = "po_lt_pkg.ui.render". Five dots up from
+    # `po_lt_pkg.ui.render.paint_execute` walks off the tree — Python's
+    # importlib requires those parent packages to exist as module objects
+    # to resolve the relative path. We supply them as empty ModuleType
+    # shells + register a fake `utils.overlay_kit` under the same anchor.
 
-    # Build the parent package chain for `....utils.overlay_kit`:
-    # relative import from po_lt_pkg.ui.paint_ops with 4 dots means:
-    #   level 4 → strip 4 name components off po_lt_pkg.ui.paint_ops
+    # Build the parent package chain for `.....utils.overlay_kit`:
+    # relative import from po_lt_pkg.ui.render.paint_execute with 5 dots means:
+    #   level 5 → strip 5 name components off po_lt_pkg.ui.render.paint_execute
     #   = ""  (empty; the anchor). Then append "utils.overlay_kit".
-    # Under normal Talon load the module lives 4 packages deep; under the
-    # L1 harness it lives in po_lt_pkg.ui.paint_ops (only 3 deep). To
-    # avoid patching the source, we place `po_lt_pkg` as the anchor with
-    # a stub `utils.overlay_kit` subtree AND add empty synthetic parents.
-    # The importlib._bootstrap logic for "from A import B" with a level
-    # N walks package.__name__ up N times then joins.
-    #
-    # Simpler path: monkey-patch a stub for the SPECIFIC relative import
-    # by pre-registering `po_lt_pkg.utils.overlay_kit` — but that's still
-    # 2 levels short. Cleanest: add empty parents (a two-level up from
-    # `po_lt_pkg.ui.paint_ops` is `po_lt_pkg`; three-level is empty).
+    # Under normal Talon load the module lives 5 packages deep
+    # (trillium_talon.trillium.plugin.prose_overlay.ui.render.paint_execute);
+    # under the L1 harness it lives in po_lt_pkg.ui.render.paint_execute
+    # (only 4 deep). To avoid patching the source, we set __package__ to a
+    # 5-deep deep-stub layout with a stub `utils.overlay_kit` subtree.
     #
     # For the test, we shortcut: patch the sink to import from a fixed
     # module name via sys.modules trickery. Register the stub under
@@ -4646,35 +4656,37 @@ def run_layer_1() -> None:
 
     _fake_okit.draw_rounded_rect = _stub_draw_rounded_rect
 
-    # The relative imports `from ....utils.overlay_kit import draw_rounded_rect`
-    # and `from ..shim import shapes as _shapes_sink` inside execute() resolve
-    # against `po_exec_mod.__package__` (execute now lives in paint_execute.py
-    # after the Q8 pure/impure split, not paint_ops.py). Under the L1 harness
-    # po_exec_mod was loaded as `po_lt_pkg.ui.paint_execute` so `__package__`
-    # is "po_lt_pkg.ui" — level 4 attempts to climb 4 segments up from a
-    # 2-segment package, which raises "attempted relative import beyond
+    # The relative imports `from .....utils.overlay_kit import draw_rounded_rect`
+    # and `from ...shim import shapes as _shapes_sink` inside execute() resolve
+    # against `po_exec_mod.__package__` (Q9 bumped the dot counts: 4→5 for
+    # overlay_kit, 2→3 for shim.shapes, after ui/ split into ui/render/).
+    # Under the L1 harness po_exec_mod was loaded as
+    # `po_lt_pkg.ui.render.paint_execute` so `__package__` is
+    # "po_lt_pkg.ui.render" — level 5 attempts to climb 5 segments up from a
+    # 3-segment package, which raises "attempted relative import beyond
     # top-level package". Under Talon the module lives at
-    # `trillium_talon.trillium.plugin.prose_overlay.ui.paint_execute` so 4 dots
-    # resolves to `trillium_talon.trillium.utils.overlay_kit`.
+    # `trillium_talon.trillium.plugin.prose_overlay.ui.render.paint_execute` so
+    # 5 dots resolves to `trillium_talon.trillium.utils.overlay_kit`.
     #
     # Temporarily deepen po_exec_mod's __package__ to match the Talon layout,
     # register the parent package chain, and register the fake overlay_kit
     # under the resolved path. We restore __package__ after these tests.
     _po_exec_pkg_orig = po_exec_mod.__package__
-    _po_pkg_deep = "po_lt_deep_stub.plugin.prose_overlay.ui"
+    _po_pkg_deep = "po_lt_deep_stub.plugin.prose_overlay.ui.render"
     po_exec_mod.__package__ = _po_pkg_deep
     for _mp in (
         "po_lt_deep_stub",
         "po_lt_deep_stub.plugin",
         "po_lt_deep_stub.plugin.prose_overlay",
         "po_lt_deep_stub.plugin.prose_overlay.ui",
+        "po_lt_deep_stub.plugin.prose_overlay.ui.render",
         "po_lt_deep_stub.utils",
     ):
         if _mp not in _sys.modules:
             _sys.modules[_mp] = _types_lt.ModuleType(_mp)
     _sys.modules["po_lt_deep_stub.utils.overlay_kit"] = _fake_okit
-    # ..shim.shapes anchor for ShapeGlyphOp — level 2, so we need
-    # po_lt_deep_stub.plugin.prose_overlay.shim.shapes
+    # ...shim.shapes anchor for ShapeGlyphOp — level 3 (was 2 pre-Q9),
+    # so we need po_lt_deep_stub.plugin.prose_overlay.shim.shapes
     for _mp in (
         "po_lt_deep_stub.plugin.prose_overlay.shim",
     ):
@@ -4734,9 +4746,11 @@ def run_layer_1() -> None:
         )
 
     # shim.shapes stub. The sink imports it via
-    # `from ..shim import shapes as _shapes_sink`. Package anchor is
-    # `po_lt_pkg.ui.paint_ops` (relative level 2 → `po_lt_pkg`, then
-    # `shim.shapes`). Register under po_lt_pkg.shim and po_lt_pkg.shim.shapes.
+    # `from ...shim import shapes as _shapes_sink` (Q9 bumped from 2 to 3 dots
+    # after ui/render/ nesting). Package anchor under the deep-stub is
+    # po_lt_deep_stub.plugin.prose_overlay.ui.render.paint_execute — level 3
+    # walks to po_lt_deep_stub.plugin.prose_overlay, so we register the fake
+    # under po_lt_deep_stub.plugin.prose_overlay.shim.shapes.
 
     _fake_shapes = _types_lt.ModuleType("_fake_shapes")
     _shape_glyph_log: list = []
@@ -4748,9 +4762,9 @@ def run_layer_1() -> None:
 
     _fake_shapes.draw_hat_shape = _stub_draw_hat_shape
 
-    # Register under the deepened package path so `from ..shim import shapes`
-    # (level 2 from `po_lt_deep_stub.plugin.prose_overlay.ui`) resolves to
-    # `po_lt_deep_stub.plugin.prose_overlay.shim.shapes`.
+    # Register under the deepened package path so `from ...shim import shapes`
+    # (level 3 from `po_lt_deep_stub.plugin.prose_overlay.ui.render`) resolves
+    # to `po_lt_deep_stub.plugin.prose_overlay.shim.shapes`.
     _sys.modules["po_lt_deep_stub.plugin.prose_overlay.shim.shapes"] = _fake_shapes
     _fake_shim_pkg = _sys.modules["po_lt_deep_stub.plugin.prose_overlay.shim"]
     _fake_shim_pkg.shapes = _fake_shapes
@@ -4778,8 +4792,8 @@ def run_layer_1() -> None:
         ), f"draw_hat_shape args mismatch; got {entry!r}"
 
     # Restore po_exec_mod.__package__ so subsequent test files that import
-    # po_lt_pkg.ui.paint_execute (currently none, but future L1 tests may)
-    # see the original stub-tree path.
+    # po_lt_pkg.ui.render.paint_execute (currently none, but future L1 tests
+    # may) see the original stub-tree path.
     po_exec_mod.__package__ = _po_exec_pkg_orig
 
     # ----- L1.156-L1.157 — help-zone separator emission -----------------

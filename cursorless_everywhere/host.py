@@ -95,7 +95,7 @@ def _char_offset_to_gap(char: int, tokens: "list[str]") -> int:
 
 @ctx.action_class("user")
 class HostActions:
-    def cursorless_everywhere_get_editor_state() -> dict:
+    def cursorless_everywhere_get_editor_state():
         """Return the prose overlay buffer as an engine EditorState.
 
         Shape: ``{"text": str, "selections": [{"anchor": int, "active": int}]}``
@@ -141,7 +141,7 @@ class HostActions:
             return {"text": "", "selections": [{"anchor": 0, "active": 0}]}
 
     @staticmethod
-    def cursorless_everywhere_set_selections(selections: Any):
+    def cursorless_everywhere_set_selections(selections):
         """Set the overlay cursor/selection from engine selection char offsets.
 
         Takes the first selection's ``anchor``/``active`` char offsets. If they
@@ -190,7 +190,7 @@ class HostActions:
             print(f"prose_overlay CE: set_selections failed: {e!r}")
 
     @staticmethod
-    def cursorless_everywhere_edit_text(edit: Any):
+    def cursorless_everywhere_edit_text(edit):
         """Re-seat the overlay buffer to the engine's new full document text.
 
         Reads ``edit["text"]`` (the entire new document) and ignores
@@ -230,7 +230,7 @@ class HostActions:
             print(f"prose_overlay CE: edit_text failed: {e!r}")
 
     @staticmethod
-    def cursorless_everywhere_flash_ranges(ranges: Any):
+    def cursorless_everywhere_flash_ranges(ranges):
         """Flash the given engine char ranges as token highlights (best effort).
 
         Maps each ``{start, end}`` char range to an inclusive token range via

@@ -1,8 +1,9 @@
 """Diagnostic probe for the Cursorless Everywhere host integration (OFF by default).
 
-Declares the four ``cursorless_everywhere_*`` host actions (base no-op bodies;
-the real behavior is the tag-gated override in ``host.py``) and a single manual
-diagnostic action, ``prose_overlay_ce_probe()``.
+Declares a single manual diagnostic action, ``prose_overlay_ce_probe()``. The
+four ``cursorless_everywhere_*`` host actions are NOT declared here — they are
+already declared by the vendored cursorless-everywhere-talon submodule; host.py
+provides the tag-gated overrides.
 
 The probe is the runtime gate. It answers, unambiguously and in the Talon log,
 the one question we cannot answer offline:
@@ -35,39 +36,16 @@ mod = Module()
 
 
 # ---------------------------------------------------------------------------
-# Base declarations for the 4 host actions.
-#
-# These are the DECLARATIONS; ``host.py`` provides the tag-gated OVERRIDES via
-# ``@ctx.action_class("user")``. When the tag
-# ``user.prose_overlay_cursorless_everywhere`` is OFF (the default), these base
-# bodies are what run — and they are deliberately inert/safe. When the tag is
-# ON, Talon routes to the ``host.py`` overrides instead.
-#
-# Declaring these here (rather than in host.py) keeps a single, unconditional
-# declaration site so the action names always exist for the engine to call,
-# regardless of tag state. It mirrors cursorless's own pattern
-# (declaration in `mod`, override in a tagged `ctx`).
+# The 4 cursorless_everywhere_* host actions are ALREADY DECLARED by the vendored
+# cursorless-everywhere-talon submodule
+# (tests/cursorless-upstream/cursorless-everywhere-talon/cursorless_everywhere_talon.py),
+# which Talon loads live. Re-declaring them here would collide with that existing
+# prototype (an ActionImplError). So this module declares ONLY the new diagnostic
+# action; host.py provides the tag-gated OVERRIDES of the submodule's declarations.
 # ---------------------------------------------------------------------------
 
 @mod.action_class
 class Actions:
-    def cursorless_everywhere_get_editor_state() -> dict:
-        """Return the focused editor state (prose overlay buffer).
-
-        Base (tag-off) body: an empty document. The real implementation is the
-        tag-gated override in ``cursorless_everywhere/host.py``.
-        """
-        return {"text": "", "selections": [{"anchor": 0, "active": 0}]}
-
-    def cursorless_everywhere_set_selections(selections: Any):
-        """Set focused element selections. Base body: no-op (tag off)."""
-
-    def cursorless_everywhere_edit_text(edit: Any):
-        """Edit focused element text. Base body: no-op (tag off)."""
-
-    def cursorless_everywhere_flash_ranges(ranges: Any):
-        """Flash ranges in focused element. Base body: no-op (tag off)."""
-
     def prose_overlay_ce_probe():
         """Manually probe the Cursorless Everywhere engine bridge.
 

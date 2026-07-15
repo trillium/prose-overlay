@@ -483,7 +483,15 @@ def _try_load_with_module_loader(js: Any, bundle_src: str) -> bool:
         # Any other specifier (e.g. node:crypto) — let the engine handle/ignore.
         return None
 
-    ctx = js.Context(modules=["talon"], module_loader=_module_loader)
+    # BigInt is NOT in js.DEFAULT_BUILTINS but the engine bundle uses it (~13x);
+    # without it the module init throws "BigInt is not defined" before activate()
+    # runs, and Talon's module eval swallows the rejection. Enabling the intrinsic
+    # is what lets activation proceed.
+    ctx = js.Context(
+        builtins=list(js.DEFAULT_BUILTINS) + ["BigInt"],
+        modules=["talon"],
+        module_loader=_module_loader,
+    )
     _install_host_proxy(js, ctx)
     # Provide print/console/process BEFORE the bundle so its polyfill wires
     # console and activate() doesn't throw on the first console.error.
@@ -510,7 +518,7 @@ def _try_load_with_globalthis(js: Any, bundle_src: str) -> bool:
     """
     global _ctx
 
-    ctx = js.Context()
+    ctx = js.Context(builtins=list(js.DEFAULT_BUILTINS) + ["BigInt"])
     _install_host_proxy(js, ctx)
     ctx.eval(_BOOTSTRAP_SOURCE, filename="ce-bootstrap.js")
     _ctx = ctx
@@ -533,7 +541,7 @@ def _try_load_as_script(js: Any, bundle_src: str) -> bool:
     Recorded so the probe can distinguish "module mode unsupported" from other
     failures. The bundle's line-1 `import` makes this fail in a well-defined way.
     """
-    ctx = js.Context()
+    ctx = js.Context(builtins=list(js.DEFAULT_BUILTINS) + ["BigInt"])
     _install_host_proxy(js, ctx)
     ctx.eval(bundle_src, filename="cursorless-everywhere-bundle-script.js")
     return True

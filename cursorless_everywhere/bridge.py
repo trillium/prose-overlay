@@ -83,6 +83,16 @@ _rpc_action_obj: Any = None
 # Diagnostics accumulated during the last load()/run, surfaced by probe.py.
 _diag: "list[str]" = []
 
+# Count of JS -> Python callbacks the engine actually made into get_editor_state.
+# The probe reads this to decide whether the callback boundary was TRULY
+# exercised (vs. a no-op path). Reset by reset_diagnostics().
+_callback_count: int = 0
+
+
+def get_callback_count() -> int:
+    """How many times the engine called back into get_editor_state since reset."""
+    return _callback_count
+
 
 def _log(msg: str) -> None:
     """Record a diagnostic line (also printed to the Talon log)."""
@@ -96,7 +106,9 @@ def get_diagnostics() -> "list[str]":
 
 
 def reset_diagnostics() -> None:
+    global _callback_count
     _diag.clear()
+    _callback_count = 0
 
 
 def is_loaded() -> bool:
@@ -221,6 +233,9 @@ class _PythonHost:
     # ---- the 4 host actions, delegating to host.py (the real implementation) ----
 
     def get_editor_state(self) -> Any:
+        global _callback_count
+        _callback_count += 1
+        _log(f"get_editor_state callback FIRED (#{_callback_count}) — JS->Python boundary crossed")
         try:
             from talon import actions as talon_actions
 

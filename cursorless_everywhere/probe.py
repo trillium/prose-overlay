@@ -154,31 +154,49 @@ def _run_probe() -> None:
     command = bridge.build_trivial_command()
     _line(f"command payload      = {bridge.command_as_json(command)}")
 
-    callback_ok = False
+    command_threw = False
     try:
         bridge.run_command(command)
         response = bridge.get_response_json()
         _line(f"engine response json = {_short(response)}")
-        callback_ok = True
     except Exception as e:  # noqa: BLE001
+        command_threw = True
         _line(f"engine command FAILED: {e!r}")
         _line("  If this is a QuickJS stack/recursion error, the JS->Python")
         _line("  callback boundary blew the stack — the documented failure mode.")
 
+    # Honest signals — NOT "did run_command avoid throwing" (it no-ops silently
+    # when the RPC surface never registered). Two independent facts:
+    rpc_registered = bridge._rpc_action_obj is not None
+    callbacks = bridge.get_callback_count()
+    _line(f"RPC surface registered (action_class captured) = {rpc_registered}")
+    _line(f"get_editor_state callbacks actually fired       = {callbacks}")
+
     _dump_diag(bridge)
 
-    # -- Verdict --
+    # -- Verdict (honest: requires the callback to have TRULY fired) --
     print(_BANNER)
-    if callback_ok:
-        _line("VERDICT: engine loaded, self-activated, AND the JS->Python callback")
-        _line("         survived (no stack blow-up observed at the boundary).")
-        _line("         The 'cursorless everywhere' host path is VIABLE here.")
-        _line("         Next: enable 'user.prose_overlay_cursorless_everywhere'")
-        _line("         and re-run to exercise the real buffer-backed override.")
+    if callbacks > 0 and not command_threw:
+        _line("VERDICT: VIABLE. Engine loaded, self-activated, registered its RPC")
+        _line("         surface, AND the JS->Python callback into get_editor_state")
+        _line(f"         fired {callbacks}x without blowing QuickJS's stack.")
+        _line("         Next: enable 'user.prose_overlay_cursorless_everywhere' and")
+        _line("         re-run to exercise the real buffer-backed override.")
+    elif callbacks > 0 and command_threw:
+        _line("VERDICT: PARTIAL. The callback fired but the command then errored —")
+        _line("         inspect the failure above (host-side error vs stack blow-up).")
+    elif not rpc_registered:
+        _line("VERDICT: BLOCKED at RPC registration. The engine loaded + self-")
+        _line("         activated, but never called our Context.action_class, so no")
+        _line("         RPC handle was captured and NO command could run — the")
+        _line("         JS->Python callback was NEVER exercised. Likely cause: the")
+        _line("         bundle's top-level `await activate()` had not completed when")
+        _line("         eval() returned (async activation), so registerCommands did")
+        _line("         not run. This is the next thing to solve, NOT a callback-")
+        _line("         stack verdict either way.")
     else:
-        _line("VERDICT: engine loaded but the round-trip command did not complete.")
-        _line("         Inspect the diagnostics above for whether the callback")
-        _line("         raised (host-side error) or QuickJS blew its stack.")
+        _line("VERDICT: INCONCLUSIVE. RPC registered but no callback fired and the")
+        _line("         command did not complete — inspect diagnostics above.")
     _footer("done")
 
 

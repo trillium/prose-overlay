@@ -1,0 +1,541 @@
+"""Bridge that loads the Cursorless "everywhere" engine bundle into Talon's
+embedded QuickJS engine and wires the JS<->Python callback boundary.
+
+OFF BY DEFAULT. Importing this module has ZERO side effects on the running
+overlay: no JS context is created, no bundle is read, nothing is registered.
+Everything happens only when a public function here is explicitly called
+(by ``probe.py`` or by a tag-gated command the user enables). Every operation
+is wrapped in try/except and records diagnostics rather than raising.
+
+WHY THIS IS HARD (read before editing)
+--------------------------------------
+The engine bundle at ``BUNDLE_PATH`` is built by cursorless's
+``packages/app-talonjs/scripts/esbuild.sh`` with ``--format=esm``,
+``--platform=neutral``, ``--external:talon``. Two consequences:
+
+1. It is an **ES module** whose first line is
+   ``import { Context as DefaultContext } from "talon";`` and whose entry
+   (``mainProduction.ts``) ends with a top-level ``await activate("production")``.
+   So the bundle:
+     - must be evaluated in **module mode** (``ctx.eval(src, module=True)``),
+     - needs a host-provided ``talon`` module to satisfy the import,
+     - **self-activates on evaluation** (it does NOT export ``activate`` for us
+       to call — activation is a side effect of loading).
+
+2. During ``activate``, ``registerCommands`` (see cursorless
+   ``packages/lib-talonjs-core/src/registerCommands.ts``) does
+   ``new talon.Context()`` then ``ctx.action_class("user", {...})`` to register
+   the RPC methods ``private_cursorless_talonjs_run_and_wait`` /
+   ``private_cursorless_talonjs_get_response_json``. Our ``talon`` shim's
+   ``Context`` must capture that object so we can invoke those RPC methods
+   later.
+
+3. When a command runs, the engine synchronously calls
+   ``talon.actions.user.cursorless_everywhere_get_editor_state()`` — a
+   **JS -> Python callback**. The prose overlay's existing JS bridges
+   (``core/targets_js.py``, ``core/hats_js.py``) deliberately AVOID JS->Python
+   callbacks because crossing the boundary via ``JS.NewProxy`` has historically
+   blown QuickJS's C call stack on deep/recursive object graphs (documented
+   2026-05-21). This bridge MUST attempt that callback path (the engine
+   requires it) but be fully defensive and REPORT whether it survived. That
+   report is the whole point of ``probe.py``.
+
+This module therefore does not promise success. It promises: attempt the real
+integration, never corrupt the running overlay, and surface an unambiguous
+diagnostic about exactly which step succeeded or failed.
+"""
+
+import json
+import os
+from typing import Any, Optional
+
+# The Cursorless core command id. Source of truth:
+# cursorless/packages/lib-common/src/cursorlessCommandIds.ts:
+#     export const CURSORLESS_COMMAND_ID = "cursorless.command" satisfies ...
+# Hardcoded here (with this comment) because the bundle does not export it in a
+# way we can read across the boundary. Verified present in the bundle string.
+CURSORLESS_COMMAND_ID = "cursorless.command"
+
+# The run mode passed to the engine's activate(). "production" selects the real
+# TalonJsIDE path (no fake IDE), matching mainProduction.ts.
+RUN_MODE = "production"
+
+# Path to the compiled engine bundle (~745 KB). Investigated and fixed; if the
+# cursorless checkout moves, update here. Absence is handled gracefully.
+BUNDLE_PATH = (
+    "/Users/trilliumsmith/code/cursorless/packages/app-talonjs/out/talon.js"
+)
+
+
+# ---------------------------------------------------------------------------
+# Module-level lazily-initialized state. NOTHING here runs at import time.
+# ---------------------------------------------------------------------------
+
+_ctx: Any = None                 # js.Context, created on first load()
+_loaded: bool = False            # True once the bundle evaluated without raising
+_load_error: Optional[str] = None
+_load_strategy: Optional[str] = None   # which eval strategy succeeded
+
+# The object captured from `new talon.Context(); ctx.action_class("user", obj)`
+# during activate() — holds the RPC methods we call to run commands.
+_rpc_action_obj: Any = None
+
+# Diagnostics accumulated during the last load()/run, surfaced by probe.py.
+_diag: "list[str]" = []
+
+
+def _log(msg: str) -> None:
+    """Record a diagnostic line (also printed to the Talon log)."""
+    _diag.append(msg)
+    print(f"prose_overlay CE: {msg}")
+
+
+def get_diagnostics() -> "list[str]":
+    """Return a copy of the diagnostics accumulated since the last reset."""
+    return list(_diag)
+
+
+def reset_diagnostics() -> None:
+    _diag.clear()
+
+
+def is_loaded() -> bool:
+    return _loaded
+
+
+def bundle_exists() -> bool:
+    """Whether the engine bundle file is present on disk."""
+    try:
+        return os.path.isfile(BUNDLE_PATH)
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# The `talon` module shim source.
+#
+# The bundle imports from the module name "talon" (both a named `Context`
+# export and, via extension.ts, a default export it uses as `talon`). We must
+# provide a JS module that exposes:
+#   - default export: an object with `.actions`, `.settings`, `.Context`
+#   - named export `Context`: the same Context constructor
+#
+# The cleanest way with QuickJS's Module API is to build a small JS module
+# whose bindings reference a Python-proxied host object placed on globalThis.
+# We inject `globalThis.__prose_ce_host` (a JS proxy of a Python object) BEFORE
+# evaluating the bundle, then the shim module re-exports from it.
+# ---------------------------------------------------------------------------
+
+_TALON_SHIM_SOURCE = r"""
+const __host = globalThis.__prose_ce_host;
+
+// Context constructor: captures action_class registrations so Python can later
+// invoke the RPC methods the engine registers under the "user" namespace.
+class Context {
+  constructor() {
+    this.matches = "";
+    this.tags = [];
+    this.settings = {};
+    this.lists = {};
+  }
+  action_class(name, obj) {
+    // Hand the registered object back to the Python host so it can call
+    // private_cursorless_talonjs_run_and_wait / _get_response_json.
+    try {
+      __host.capture_action_class(name, obj);
+    } catch (e) {
+      // Never throw during registration.
+    }
+  }
+}
+
+const actions = {
+  app: {
+    notify(body, title) { try { __host.notify(String(body), String(title)); } catch (e) {} },
+  },
+  clip: {
+    set_text(text) { try { __host.clip_set_text(String(text)); } catch (e) {} },
+    text() { try { return String(__host.clip_text()); } catch (e) { return ""; } },
+  },
+  edit: {
+    find(text) { try { __host.edit_find(text === undefined ? "" : String(text)); } catch (e) {} },
+  },
+  user: {
+    cursorless_everywhere_get_editor_state() {
+      return __host.get_editor_state();
+    },
+    cursorless_everywhere_set_selections(selections) {
+      try { __host.set_selections(selections); } catch (e) {}
+    },
+    cursorless_everywhere_edit_text(edit) {
+      try { __host.edit_text(edit); } catch (e) {}
+    },
+    cursorless_everywhere_flash_ranges(ranges) {
+      try { __host.flash_ranges(ranges); } catch (e) {}
+    },
+  },
+};
+
+const settings = {
+  get(name, defaultValue) {
+    try {
+      const v = __host.setting_get(String(name));
+      if (v === undefined || v === null) {
+        return defaultValue === undefined ? null : defaultValue;
+      }
+      return v;
+    } catch (e) {
+      return defaultValue === undefined ? null : defaultValue;
+    }
+  },
+};
+
+const talon = { actions, settings, Context };
+
+export { Context, actions, settings };
+export default talon;
+"""
+
+
+# ---------------------------------------------------------------------------
+# The Python host object that the JS shim proxies. Its methods are the actual
+# callback targets the engine reaches. Kept tiny + fully guarded.
+# ---------------------------------------------------------------------------
+
+class _PythonHost:
+    """Python side of the `talon` shim. Methods are called from JS.
+
+    Each method is defensive: any exception is swallowed and logged, returning a
+    safe value, because a throw here propagates into the engine's C stack.
+    """
+
+    def capture_action_class(self, name: Any, obj: Any) -> None:
+        global _rpc_action_obj
+        try:
+            if str(name) == "user":
+                _rpc_action_obj = obj
+                _log("captured user action_class (RPC surface registered)")
+        except Exception as e:  # noqa: BLE001
+            _log(f"capture_action_class error: {e!r}")
+
+    # ---- the 4 host actions, delegating to host.py (the real implementation) ----
+
+    def get_editor_state(self) -> Any:
+        try:
+            from talon import actions as talon_actions
+
+            return talon_actions.user.cursorless_everywhere_get_editor_state()
+        except Exception as e:  # noqa: BLE001
+            _log(f"get_editor_state callback error: {e!r}")
+            return {"text": "", "selections": [{"anchor": 0, "active": 0}]}
+
+    def set_selections(self, selections: Any) -> None:
+        try:
+            from talon import actions as talon_actions
+
+            talon_actions.user.cursorless_everywhere_set_selections(selections)
+        except Exception as e:  # noqa: BLE001
+            _log(f"set_selections callback error: {e!r}")
+
+    def edit_text(self, edit: Any) -> None:
+        try:
+            from talon import actions as talon_actions
+
+            talon_actions.user.cursorless_everywhere_edit_text(edit)
+        except Exception as e:  # noqa: BLE001
+            _log(f"edit_text callback error: {e!r}")
+
+    def flash_ranges(self, ranges: Any) -> None:
+        try:
+            from talon import actions as talon_actions
+
+            talon_actions.user.cursorless_everywhere_flash_ranges(ranges)
+        except Exception as e:  # noqa: BLE001
+            _log(f"flash_ranges callback error: {e!r}")
+
+    # ---- misc talon.actions shims the bundle may call ----
+
+    def notify(self, body: str, title: str) -> None:
+        _log(f"engine notify: {title}: {body}")
+
+    def clip_set_text(self, text: str) -> None:
+        try:
+            from talon import clip
+
+            clip.set_text(text)
+        except Exception as e:  # noqa: BLE001
+            _log(f"clip.set_text error: {e!r}")
+
+    def clip_text(self) -> str:
+        try:
+            from talon import clip
+
+            return clip.text() or ""
+        except Exception:
+            return ""
+
+    def edit_find(self, text: str) -> None:
+        # No-op: the prose overlay has no editor find affordance.
+        pass
+
+    def setting_get(self, name: str) -> Any:
+        # Return None so the engine uses its own defaults. Reading real Talon
+        # settings here is possible but unnecessary for the MVP.
+        return None
+
+
+_host = _PythonHost()
+
+
+# ---------------------------------------------------------------------------
+# Loading the bundle.
+# ---------------------------------------------------------------------------
+
+def load() -> bool:
+    """Create the JS context, inject the `talon` shim, evaluate the bundle.
+
+    Returns True if the bundle evaluated without raising (engine self-activated).
+    Idempotent: a second call is a no-op if already loaded. Never raises — all
+    failures are captured in the diagnostics and ``_load_error``.
+
+    Because the exact QuickJS module-loading contract in this Talon build is not
+    something we can verify offline, this tries multiple strategies in order and
+    records which (if any) worked:
+
+      strategy A: js.Context(module_loader=...) + eval(module=True), the shim
+                  provided as a real named module "talon".
+      strategy B: js.Context() with globalThis-injected shim + eval(module=True).
+      strategy C: eval as a plain script (module=False) — expected to fail on
+                  the top-level import, but recorded for completeness.
+
+    The engine bundle uses ESM `import ... from "talon"` and top-level await, so
+    strategy A is the only one with a real chance; B and C exist so the probe can
+    report *how* it failed rather than a bare exception.
+    """
+    global _ctx, _loaded, _load_error, _load_strategy
+
+    if _loaded:
+        return True
+
+    reset_diagnostics()
+
+    if not bundle_exists():
+        _load_error = f"bundle not found at {BUNDLE_PATH}"
+        _log(_load_error)
+        return False
+
+    try:
+        import talon.lib.js as js  # noqa: F401
+    except Exception as e:  # noqa: BLE001
+        _load_error = f"talon.lib.js unavailable: {e!r}"
+        _log(_load_error)
+        return False
+
+    try:
+        with open(BUNDLE_PATH, "r", encoding="utf-8") as f:
+            bundle_src = f.read()
+    except Exception as e:  # noqa: BLE001
+        _load_error = f"could not read bundle: {e!r}"
+        _log(_load_error)
+        return False
+
+    _log(f"bundle read: {len(bundle_src)} bytes; CURSORLESS_COMMAND_ID={CURSORLESS_COMMAND_ID!r}")
+
+    # ---- Strategy A: module_loader providing a "talon" module ----
+    try:
+        if _try_load_with_module_loader(js, bundle_src):
+            _loaded = True
+            _load_strategy = "A:module_loader"
+            _log("strategy A (module_loader) succeeded — engine activated")
+            return True
+    except Exception as e:  # noqa: BLE001
+        _log(f"strategy A raised: {e!r}")
+
+    # ---- Strategy B: globalThis-injected shim ----
+    try:
+        if _try_load_with_globalthis(js, bundle_src):
+            _loaded = True
+            _load_strategy = "B:globalThis"
+            _log("strategy B (globalThis shim) succeeded — engine activated")
+            return True
+    except Exception as e:  # noqa: BLE001
+        _log(f"strategy B raised: {e!r}")
+
+    # ---- Strategy C: plain script eval (diagnostic only) ----
+    try:
+        _try_load_as_script(js, bundle_src)
+    except Exception as e:  # noqa: BLE001
+        _log(f"strategy C (script eval) raised as expected: {e!r}")
+
+    _load_error = "all load strategies failed; see diagnostics"
+    _log(_load_error)
+    return False
+
+
+def _install_host_proxy(js: Any, ctx: Any) -> None:
+    """Place a JS proxy of the Python host object on ``globalThis.__prose_ce_host``.
+
+    Uses ``JS.NewProxy`` — the same mechanism whose deep-recursion behavior blew
+    QuickJS's stack historically. That risk is exactly what the probe measures.
+    """
+    proxy = js.JS.NewProxy(ctx, _host)
+    ctx.globals.__prose_ce_host = proxy
+
+
+def _try_load_with_module_loader(js: Any, bundle_src: str) -> bool:
+    """Strategy A: register a `talon` module via a module_loader callback."""
+    global _ctx
+
+    def _module_loader(module: Any):
+        # module.name is the requested specifier ("talon", "node:crypto", ...).
+        try:
+            name = getattr(module, "name", None)
+        except Exception:
+            name = None
+        _log(f"module_loader asked for {name!r}")
+        if name == "talon":
+            return module.source(_TALON_SHIM_SOURCE, filename="talon-shim.js")
+        # Any other specifier (e.g. node:crypto) — let the engine handle/ignore.
+        return None
+
+    ctx = js.Context(modules=["talon"], module_loader=_module_loader)
+    _install_host_proxy(js, ctx)
+    _ctx = ctx
+
+    # Evaluate the bundle in MODULE mode so `import` + top-level await resolve.
+    ctx.eval(bundle_src, filename="cursorless-everywhere-bundle.js", module=True)
+    return True
+
+
+def _try_load_with_globalthis(js: Any, bundle_src: str) -> bool:
+    """Strategy B: inject shim as a global, still eval in module mode.
+
+    This is a fallback in case ``module_loader``/``modules=`` are not honored in
+    this build. It first evaluates the shim source to populate a global `talon`,
+    then evaluates the bundle. Likely to fail because the bundle's static
+    `import ... from "talon"` cannot be satisfied by a global — but we try and
+    record the outcome.
+    """
+    global _ctx
+
+    ctx = js.Context()
+    _install_host_proxy(js, ctx)
+    _ctx = ctx
+
+    # Best-effort: expose a `talon` global mirroring the shim's default export.
+    ctx.eval(
+        "globalThis.talon = (function(){"
+        + _TALON_SHIM_SOURCE.replace("export { Context, actions, settings };", "")
+        .replace("export default talon;", "return talon;")
+        + "})();",
+        filename="talon-global-shim.js",
+    )
+    ctx.eval(bundle_src, filename="cursorless-everywhere-bundle.js", module=True)
+    return True
+
+
+def _try_load_as_script(js: Any, bundle_src: str) -> bool:
+    """Strategy C: eval as a plain (non-module) script. Expected to fail.
+
+    Recorded so the probe can distinguish "module mode unsupported" from other
+    failures. The bundle's line-1 `import` makes this fail in a well-defined way.
+    """
+    ctx = js.Context()
+    _install_host_proxy(js, ctx)
+    ctx.eval(bundle_src, filename="cursorless-everywhere-bundle-script.js")
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Running a command through the engine's RPC surface.
+# ---------------------------------------------------------------------------
+
+def run_command(command_dict: dict) -> None:
+    """Run a Cursorless command through the engine and wait for completion.
+
+    ``command_dict`` is the Cursorless command payload (the same shape the Talon
+    grammar produces for ``cursorless.command``). This calls the RPC method the
+    engine registered during activate:
+    ``private_cursorless_talonjs_run_and_wait(CURSORLESS_COMMAND_ID, command)``.
+
+    Never raises. On any failure, logs a diagnostic and returns. Callers read
+    the result via ``get_response_json()``.
+    """
+    if not _loaded and not load():
+        _log("run_command: engine not loaded; aborting")
+        return
+    if _rpc_action_obj is None:
+        _log("run_command: no RPC action object captured; engine did not register")
+        return
+    try:
+        # The engine expects the command payload as a JS value. Passing a Python
+        # dict across the boundary is where deep object graphs risk the QuickJS
+        # stack; we pass it directly and let the boundary marshal it. If this is
+        # a problem, a JSON round-trip via ctx.eval could be substituted.
+        _rpc_action_obj.private_cursorless_talonjs_run_and_wait(
+            CURSORLESS_COMMAND_ID, command_dict
+        )
+        _log("run_command: run_and_wait returned")
+    except Exception as e:  # noqa: BLE001
+        _log(f"run_command failed: {e!r}")
+
+
+def get_response_json() -> str:
+    """Return the JSON-serialized response from the last command, or '' on error."""
+    if _rpc_action_obj is None:
+        _log("get_response_json: no RPC action object; returning ''")
+        return ""
+    try:
+        raw = _rpc_action_obj.private_cursorless_talonjs_get_response_json()
+        return "" if raw is None else str(raw)
+    except Exception as e:  # noqa: BLE001
+        _log(f"get_response_json failed: {e!r}")
+        return ""
+
+
+def force_editor_state_roundtrip() -> dict:
+    """Directly invoke the host's get_editor_state via the Python side.
+
+    This does NOT cross into JS; it exercises the host action in isolation so the
+    probe can separate "host action works" from "JS->Python callback works". The
+    engine round-trip is a separate probe step.
+    """
+    try:
+        from talon import actions as talon_actions
+
+        state = talon_actions.user.cursorless_everywhere_get_editor_state()
+        return state if isinstance(state, dict) else {"raw": str(state)}
+    except Exception as e:  # noqa: BLE001
+        _log(f"force_editor_state_roundtrip failed: {e!r}")
+        return {"error": repr(e)}
+
+
+def build_trivial_command() -> dict:
+    """Build a minimal, side-effect-light Cursorless command payload for probing.
+
+    Uses the ``get`` action targeting the primitive cursor mark, which forces the
+    engine to fetch editor state (triggering the JS->Python callback we want to
+    measure) without mutating the document. This mirrors the command shape the
+    Cursorless grammar produces; if the engine rejects it, the probe still learns
+    that activation + the callback path were reached.
+    """
+    return {
+        "version": 7,
+        "usePrePhraseSnapshot": False,
+        "action": {
+            "name": "getText",
+            "target": {
+                "type": "primitive",
+                "mark": {"type": "cursor"},
+                "modifiers": [],
+            },
+        },
+    }
+
+
+def command_as_json(command_dict: dict) -> str:
+    """Serialize a command dict to JSON (helper for diagnostics/logging)."""
+    try:
+        return json.dumps(command_dict)
+    except Exception as e:  # noqa: BLE001
+        return f"<unserializable: {e!r}>"

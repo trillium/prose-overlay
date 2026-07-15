@@ -80,6 +80,9 @@ _load_strategy: Optional[str] = None   # which eval strategy succeeded
 # during activate() — holds the RPC methods we call to run commands.
 _rpc_action_obj: Any = None
 
+# The return value of the bundle's module eval (for post-mortem inspection).
+_last_eval_result: Any = None
+
 # Diagnostics accumulated during the last load()/run, surfaced by probe.py.
 _diag: "list[str]" = []
 
@@ -210,6 +213,67 @@ export default talon;
 
 
 # ---------------------------------------------------------------------------
+# Global bootstrap evaluated BEFORE the bundle.
+#
+# The engine bundle carries its own polyfill (cursorless
+# packages/lib-talonjs-core/src/polyfill.ts) that builds `console`, `process`,
+# `performance`, and `setTimeout` — but the `console` branch is gated on
+# `typeof globalThis.print === "function"`. Talon's NATIVE TalonJS runtime
+# provides `print`; our bare `talon.lib.js` Context does NOT, so without this
+# the polyfill skips console, and the engine's first `console.error` during
+# activate() throws a ReferenceError, the top-level `await activate()` rejects,
+# `registerCommands` never runs, and no RPC surface is captured (the exact
+# BLOCKED-at-RPC-registration failure the probe reported).
+#
+# We inject `print` (so the bundle's own polyfill wires console), and directly
+# provide `console` + a fuller `process` (the polyfill only sets `process.env`,
+# but the bundle also reads `process.cwd()` / `process.platform`).
+# ---------------------------------------------------------------------------
+
+_BOOTSTRAP_SOURCE = r"""
+(function () {
+  var host = globalThis.__prose_ce_host;
+  function p() {
+    try {
+      var a = Array.prototype.slice.call(arguments);
+      host.console_log(a.map(String).join(" "));
+    } catch (e) {}
+  }
+  globalThis.print = p;
+  if (!globalThis.console) {
+    globalThis.console = { log: p, error: p, warn: p, debug: p, info: p };
+  }
+  if (!globalThis.process) {
+    globalThis.process = { env: {}, cwd: function () { return "/"; }, platform: "talon" };
+  } else {
+    if (!globalThis.process.env) { globalThis.process.env = {}; }
+    if (!globalThis.process.cwd) { globalThis.process.cwd = function () { return "/"; }; }
+    if (!globalThis.process.platform) { globalThis.process.platform = "talon"; }
+  }
+  if (!globalThis.performance) {
+    globalThis.performance = { now: function () { return (globalThis.Date && Date.now) ? Date.now() : 0; } };
+  }
+  // The bundle carries one leftover CommonJS require("util"). Provide a minimal
+  // require so a module-init reference doesn't abort evaluation before activate.
+  if (!globalThis.require) {
+    globalThis.require = function (name) {
+      try { host.console_log("engine require(" + String(name) + ")"); } catch (e) {}
+      if (name === "util") {
+        return {
+          inspect: function (x) { return String(x); },
+          promisify: function (f) { return f; },
+          TextEncoder: globalThis.TextEncoder,
+          TextDecoder: globalThis.TextDecoder,
+        };
+      }
+      return {};
+    };
+  }
+})();
+"""
+
+
+# ---------------------------------------------------------------------------
 # The Python host object that the JS shim proxies. Its methods are the actual
 # callback targets the engine reaches. Kept tiny + fully guarded.
 # ---------------------------------------------------------------------------
@@ -272,6 +336,12 @@ class _PythonHost:
 
     def notify(self, body: str, title: str) -> None:
         _log(f"engine notify: {title}: {body}")
+
+    def console_log(self, msg: Any) -> None:
+        # Routed from the injected globalThis.print / console.* — surfaces the
+        # engine's own console output (including activate-time errors) into our
+        # diagnostics so activation failures are visible instead of swallowed.
+        _log(f"[engine console] {msg}")
 
     def clip_set_text(self, text: str) -> None:
         try:
@@ -415,10 +485,17 @@ def _try_load_with_module_loader(js: Any, bundle_src: str) -> bool:
 
     ctx = js.Context(modules=["talon"], module_loader=_module_loader)
     _install_host_proxy(js, ctx)
+    # Provide print/console/process BEFORE the bundle so its polyfill wires
+    # console and activate() doesn't throw on the first console.error.
+    ctx.eval(_BOOTSTRAP_SOURCE, filename="ce-bootstrap.js")
     _ctx = ctx
 
     # Evaluate the bundle in MODULE mode so `import` + top-level await resolve.
-    ctx.eval(bundle_src, filename="cursorless-everywhere-bundle.js", module=True)
+    global _last_eval_result
+    _last_eval_result = ctx.eval(
+        bundle_src, filename="cursorless-everywhere-bundle.js", module=True
+    )
+    _log(f"bundle eval returned: {type(_last_eval_result).__name__}")
     return True
 
 
@@ -435,6 +512,7 @@ def _try_load_with_globalthis(js: Any, bundle_src: str) -> bool:
 
     ctx = js.Context()
     _install_host_proxy(js, ctx)
+    ctx.eval(_BOOTSTRAP_SOURCE, filename="ce-bootstrap.js")
     _ctx = ctx
 
     # Best-effort: expose a `talon` global mirroring the shim's default export.

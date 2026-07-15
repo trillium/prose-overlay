@@ -29,7 +29,6 @@ SAFETY CONTRACT
 3. Additive only: this does not touch the existing resolution/action path.
 """
 
-import dataclasses
 from typing import Any
 
 from talon import Context, Module, actions  # noqa: F401  (actions kept for parity/future)
@@ -52,42 +51,6 @@ ctx = Context()
 ctx.matches = r"""
 tag: user.prose_overlay_cursorless_everywhere
 """
-
-
-# ---------------------------------------------------------------------------
-# CE command builder
-#
-# Mirrors cursorless-talon's construct_cursorless_command / make_serializable.
-# spokenForm is intentionally empty — the engine uses it for history/logging
-# only, not dispatch. usePrePhraseSnapshot is False because the host calls
-# get_editor_state synchronously on each command, no snapshot needed.
-# ---------------------------------------------------------------------------
-
-_CE_COMMAND_VERSION = 7  # must match cursorless-talon/src/versions.py COMMAND_VERSION
-
-
-def _make_serializable(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {k: _make_serializable(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_make_serializable(v) for v in value]
-    if dataclasses.is_dataclass(value):
-        items = {
-            **{k: v for k, v in vars(type(value)).items()
-               if not k.startswith("_") and not isinstance(v, (property, staticmethod))},
-            **value.__dict__,
-        }
-        return {k: _make_serializable(v) for k, v in items.items() if v is not None}
-    return value
-
-
-def _build_ce_command(action_name: str, target: Any) -> dict:
-    return _make_serializable({
-        "version": _CE_COMMAND_VERSION,
-        "spokenForm": "",
-        "usePrePhraseSnapshot": False,
-        "action": {"name": action_name, "target": target},
-    })
 
 
 # ---------------------------------------------------------------------------
@@ -132,17 +95,6 @@ def _char_offset_to_gap(char: int, tokens: "list[str]") -> int:
 
 @ctx.action_class("user")
 class HostActions:
-    def prose_overlay_run_action(
-        cursorless_simple_action: str, cursorless_target: Any
-    ):
-        """Dispatch a simple Cursorless action through the CE engine (overrides JS-shim path)."""
-        try:
-            from . import bridge
-            command_dict = _build_ce_command(cursorless_simple_action, cursorless_target)
-            bridge.run_command(command_dict)
-        except Exception as e:  # noqa: BLE001
-            print(f"prose_overlay CE: prose_overlay_run_action failed: {e!r}")
-
     def cursorless_everywhere_get_editor_state():
         """Return the prose overlay buffer as an engine EditorState.
 

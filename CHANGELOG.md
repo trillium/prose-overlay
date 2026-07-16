@@ -1,5 +1,8 @@
 # prose-overlay — Changelog
 
+## 2026-07-15 — session 0cc45dd8
+
+Files: .talon/user/trillium_talon/trillium/plugin/prose_overlay/ui/actions/visibility.py, .talon/user/trillium_talon/trillium/plugin/prose_overlay/prose_overlay_start.talon, cursorless_everywhere/probe.py, cursorless_everywhere/host.py, cursorless_everywhere/bridge.py
 ## 2026-07-01 — Phase 6 wishlist bundle expansion (28 commits + 2 regression heals)
 
 Files: prose_overlay_cursorless.talon, prose_overlay.py, shim/actions_cursorless.py, shim/actions_core.py, shim/actions_js.py, shim/hats_js.py, shim/shape_bridge.py, shim/shapes.py, ui/actions_history.py, js/prose_actions.js, js/prose_allocate_hats.js, scripts/build-js.ts, scripts/headless-verify.py, scripts/headless_verify/{common,layer1,layer1_python,layer2,layer2_bundle,layer3_dispatch,layer4_audit,layer5,layer5_parity}.py, cursorless/resolve.py, docs/BUNDLE_REST_SCOPE.md, docs/archive/BUNDLE_SHAPE_DECISIONS.md, docs/BUNDLE_SHAPE_SCOPE.md, docs/FEATURE_PARITY.md, docs/GRAMMAR_STRUCTURE_PARITY.md, docs/archive/HISTORY_HIDE_RECURSION.md, docs/SCENARIOS.md, docs/MANUAL_VERIFICATION.md, README.md, ISA.md

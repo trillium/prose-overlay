@@ -269,7 +269,10 @@ def _sync_tags():
     reverse. Calling this after any state change keeps tags consistent.
     """
     if instance.runtime.canvas.is_showing:
-        instance.runtime.ctx.tags = ["user.prose_overlay_active"]
+        instance.runtime.ctx.tags = [
+            "user.prose_overlay_active",
+            "user.prose_overlay_cursorless_everywhere",
+        ]
         instance.runtime.ctx_auto.tags = []  # auto tag off while overlay is open
     else:
         instance.runtime.ctx.tags = []

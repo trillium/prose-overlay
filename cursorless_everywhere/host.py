@@ -229,6 +229,73 @@ class HostActions:
         except Exception as e:  # noqa: BLE001
             print(f"prose_overlay CE: edit_text failed: {e!r}")
 
+    # -----------------------------------------------------------------
+    # CE dispatch overrides — route prose overlay Cursorless commands
+    # through the CE engine instead of the Python JS-shim path.
+    # -----------------------------------------------------------------
+
+    def prose_overlay_run_action(cursorless_simple_action: str, cursorless_target):  # type: ignore[override]
+        """Route a simple Cursorless action through the CE engine.
+
+        Builds the version-7 command dict and hands it to bridge.run_command().
+        The engine calls back into get_editor_state / edit_text / set_selections
+        / flash_ranges (all implemented in this HostActions class) to read and
+        update the buffer.  Canvas refresh happens after run_command returns.
+
+        Falls back silently if the engine is not yet loaded — the overlay will
+        stay unchanged rather than crashing.
+        """
+        try:
+            from ..cursorless_everywhere import bridge as _ce_bridge
+            from ..internal.instance import instance as _inst
+
+            if not _ce_bridge.load():
+                print("prose_overlay CE: engine not loaded; skipping action")
+                return
+
+            command_dict = {
+                "version": 7,
+                "usePrePhraseSnapshot": False,
+                "action": {
+                    "name": cursorless_simple_action,
+                    "target": cursorless_target,
+                },
+            }
+            _ce_bridge.run_command(command_dict)
+            _inst.runtime.canvas.refresh()
+        except Exception as e:  # noqa: BLE001
+            print(f"prose_overlay CE: prose_overlay_run_action failed: {e!r}")
+
+    def prose_overlay_bring_move(action_name: str, cursorless_target):  # type: ignore[override]
+        """Route a bring/move action through the CE engine.
+
+        The grammar fires this for ``{cursorless_bring_move_action} <target>``
+        where action_name is "replaceWithTarget" or "moveToTarget" and
+        cursorless_target is the SOURCE.  The implicit destination is the
+        current cursor position (``{type: "implicit"}`` in CE terms).
+        """
+        try:
+            from ..cursorless_everywhere import bridge as _ce_bridge
+            from ..internal.instance import instance as _inst
+
+            if not _ce_bridge.load():
+                print("prose_overlay CE: engine not loaded; skipping bring/move")
+                return
+
+            command_dict = {
+                "version": 7,
+                "usePrePhraseSnapshot": False,
+                "action": {
+                    "name": action_name,
+                    "source": cursorless_target,
+                    "destination": {"type": "implicit"},
+                },
+            }
+            _ce_bridge.run_command(command_dict)
+            _inst.runtime.canvas.refresh()
+        except Exception as e:  # noqa: BLE001
+            print(f"prose_overlay CE: prose_overlay_bring_move failed: {e!r}")
+
     @staticmethod
     def cursorless_everywhere_flash_ranges(ranges):
         """Flash the given engine char ranges as token highlights (best effort).

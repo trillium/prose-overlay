@@ -103,6 +103,18 @@ class Actions:
         # prose_overlay_dictation.talon requires mode: dictation to fire.
         actions.mode.enable("dictation")
 
+    def prose_overlay_show_with_selection():
+        """Show the prose overlay seeded with the current selection.
+
+        Copies selected text from the active window, opens the overlay,
+        and pre-populates the buffer. Falls back to an empty overlay when
+        nothing is selected.
+        """
+        text = actions.edit.selected_text()
+        actions.user.prose_overlay_show()
+        if text:
+            actions.user.prose_overlay_add_text(text)
+
     def prose_overlay_hide():
         """Hide the prose overlay and clear the buffer."""
         from .cursor import _prose_overlay_clear_cursor

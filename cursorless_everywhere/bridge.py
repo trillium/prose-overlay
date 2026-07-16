@@ -56,9 +56,11 @@ from typing import Any, Optional
 # way we can read across the boundary. Verified present in the bundle string.
 CURSORLESS_COMMAND_ID = "cursorless.command"
 
-# The run mode passed to the engine's activate(). "production" selects the real
-# TalonJsIDE path (no fake IDE), matching mainProduction.ts.
-RUN_MODE = "production"
+# The run mode passed to the engine's activate(). "test" enables the real
+# HatTokenMapImpl (vs DisabledHatTokenMap in "production") so hat-based targets
+# resolve. The test-mode TalonJsTestHats instance tracks hat allocation; CE
+# reallocates on every command after updateTextEditors() via a bundle patch.
+RUN_MODE = "test"
 
 # Path to the compiled engine bundle (~745 KB). Investigated and fixed; if the
 # cursorless checkout moves, update here. Absence is handled gracefully.
@@ -116,6 +118,46 @@ def reset_diagnostics() -> None:
 
 def is_loaded() -> bool:
     return _loaded
+
+
+def _patch_bundle_src(src: str) -> str:
+    """Patch the compiled bundle before eval to enable real hat map resolution.
+
+    Two targeted string replacements (both unique in the bundle):
+
+    1. Activation mode: change ``await l$("production")`` → ``"test"`` and
+       store the return value on globalThis so the allocateHats hook below can
+       reach the hatTokenMap reference.  ``l$`` discards the return value, so
+       we call ``c$`` directly (which ``l$`` wraps).
+
+    2. allocateHats hook: inside the registerCommands command handler, after
+       ``updateTextEditors`` sets up the current document, call
+       ``hatTokenMap.allocateHats()`` so the CE engine allocates hats for the
+       current text BEFORE ``runCommandSafe`` resolves any hat-based targets.
+       Without this call the hat map is empty (allocated only at startup on an
+       empty document) and "take air" / "chuck blue bat" would not resolve.
+    """
+    # Patch 1: switch to test mode and capture helpers globally.
+    OLD_ACTIVATE = 'await l$("production");'
+    NEW_ACTIVATE = 'globalThis.__prose_ce_result=await c$(v2,"test");'
+    if OLD_ACTIVATE in src:
+        src = src.replace(OLD_ACTIVATE, NEW_ACTIVATE, 1)
+    else:
+        _log("WARNING: bundle patch 1 (activation mode) target string not found — bundle may have changed")
+
+    # Patch 2: add allocateHats() call between updateTextEditors and runCommandSafe.
+    OLD_CMD = "return e.updateTextEditors(c),await r.runCommandSafe(s)"
+    NEW_CMD = (
+        "return e.updateTextEditors(c),"
+        "await(globalThis.__prose_ce_result?.testHelpers?.hatTokenMap?.allocateHats?.()),"
+        "await r.runCommandSafe(s)"
+    )
+    if OLD_CMD in src:
+        src = src.replace(OLD_CMD, NEW_CMD, 1)
+    else:
+        _log("WARNING: bundle patch 2 (allocateHats hook) target string not found — bundle may have changed")
+
+    return src
 
 
 def bundle_exists() -> bool:
@@ -425,6 +467,8 @@ def load() -> bool:
         return False
 
     _log(f"bundle read: {len(bundle_src)} bytes; CURSORLESS_COMMAND_ID={CURSORLESS_COMMAND_ID!r}")
+    bundle_src = _patch_bundle_src(bundle_src)
+    _log(f"bundle patched (test mode + allocateHats hook)")
 
     # ---- Strategy A: module_loader providing a "talon" module ----
     try:

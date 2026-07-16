@@ -196,8 +196,19 @@ class Context {
     this.lists = {};
   }
   action_class(name, obj) {
+    if (name === "user") {
+      // Python can't call JS async functions that receive Python-dict args
+      // because Python dict proxy doesn't expose dict keys as JS properties.
+      // Wrap run_and_wait so the command payload crosses as a JSON string and
+      // is parsed into a real JS object before the engine sees it.
+      obj._run_and_wait_json = async function(commandId, commandJson) {
+        return await obj.private_cursorless_talonjs_run_and_wait(
+          commandId, JSON.parse(String(commandJson))
+        );
+      };
+    }
     // Hand the registered object back to the Python host so it can call
-    // private_cursorless_talonjs_run_and_wait / _get_response_json.
+    // _run_and_wait_json / _get_response_json.
     try {
       __host.capture_action_class(name, obj);
     } catch (e) {
@@ -219,7 +230,14 @@ const actions = {
   },
   user: {
     cursorless_everywhere_get_editor_state() {
-      return __host.get_editor_state();
+      // Python dict proxy does NOT expose dict keys as JS properties (c.text
+      // on a Python dict proxy returns undefined).  Round-trip through JSON so
+      // the engine sees a real JS object with .text / .selections / .languageId.
+      try {
+        return JSON.parse(String(__host.get_editor_state_json()));
+      } catch(e) {
+        return {text:"",languageId:"plaintext",selections:[{anchor:0,active:0}]};
+      }
     },
     cursorless_everywhere_set_selections(selections) {
       try { __host.set_selections(selections); } catch (e) {}
@@ -339,6 +357,7 @@ class _PythonHost:
     # ---- the 4 host actions, delegating to host.py (the real implementation) ----
 
     def get_editor_state(self) -> Any:
+        """Legacy: returns Python dict. NOT called by the shim — use get_editor_state_json."""
         global _callback_count
         _callback_count += 1
         _log(f"get_editor_state callback FIRED (#{_callback_count}) — JS->Python boundary crossed")
@@ -349,6 +368,30 @@ class _PythonHost:
         except Exception as e:  # noqa: BLE001
             _log(f"get_editor_state callback error: {e!r}")
             return {"text": "", "selections": [{"anchor": 0, "active": 0}]}
+
+    def get_editor_state_json(self) -> str:
+        """Return editor state as a JSON string so JS can JSON.parse it into a real object.
+
+        Python dict proxies in QuickJS do NOT expose dict keys as JS properties
+        (``proxy.text`` returns undefined for a Python dict with key "text").
+        Crossing as a JSON string and parsing on the JS side avoids this.
+        """
+        global _callback_count
+        _callback_count += 1
+        _log(f"get_editor_state_json callback FIRED (#{_callback_count})")
+        try:
+            from talon import actions as talon_actions
+
+            state = talon_actions.user.cursorless_everywhere_get_editor_state()
+            if not isinstance(state, dict):
+                state = {"text": "", "selections": [{"anchor": 0, "active": 0}]}
+            # Add languageId so InMemoryTextEditor uses the generic tokenizer.
+            state.setdefault("languageId", "plaintext")
+            return json.dumps(state)
+        except Exception as e:  # noqa: BLE001
+            _log(f"get_editor_state_json error: {e!r}")
+            return json.dumps({"text": "", "languageId": "plaintext",
+                               "selections": [{"anchor": 0, "active": 0}]})
 
     def set_selections(self, selections: Any) -> None:
         try:
@@ -613,14 +656,14 @@ def run_command(command_dict: dict) -> None:
         _log("run_command: no RPC action object captured; engine did not register")
         return
     try:
-        # The engine expects the command payload as a JS value. Passing a Python
-        # dict across the boundary is where deep object graphs risk the QuickJS
-        # stack; we pass it directly and let the boundary marshal it. If this is
-        # a problem, a JSON round-trip via ctx.eval could be substituted.
-        _rpc_action_obj.private_cursorless_talonjs_run_and_wait(
-            CURSORLESS_COMMAND_ID, command_dict
-        )
-        _log("run_command: run_and_wait returned")
+        # Serialize the command to JSON so the JS side can JSON.parse it into a
+        # real JS object.  Passing a Python dict directly makes the engine read
+        # e.g. e.action.name as undefined (Python dict proxy doesn't expose dict
+        # keys as JS property names).  The _run_and_wait_json wrapper in the
+        # Context.action_class shim handles the JSON.parse call on the JS side.
+        command_json = json.dumps(command_dict)
+        _rpc_action_obj._run_and_wait_json(CURSORLESS_COMMAND_ID, command_json)
+        _log("run_command: _run_and_wait_json returned")
     except Exception as e:  # noqa: BLE001
         _log(f"run_command failed: {e!r}")
 

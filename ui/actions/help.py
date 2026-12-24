@@ -31,13 +31,13 @@ class Actions:
 
     def prose_overlay_help_next():
         """Advance to next help page (wraps)."""
-        from .help import HELP_PAGES
+        from ..render.help import HELP_PAGES
         instance.state.help_page = (instance.state.help_page + 1) % len(HELP_PAGES)
         instance.runtime.canvas.refresh()
 
     def prose_overlay_help_back():
         """Go to previous help page (wraps)."""
-        from .help import HELP_PAGES
+        from ..render.help import HELP_PAGES
         instance.state.help_page = (instance.state.help_page - 1) % len(HELP_PAGES)
         instance.runtime.canvas.refresh()
 

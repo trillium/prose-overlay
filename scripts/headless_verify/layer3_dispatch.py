@@ -3,16 +3,19 @@
 Loads ui/test_driver.py via spec_from_file_location AFTER installing
 stubs for `talon` + `talon.lib.js` + friends in sys.modules. Verifies
 the driver's dispatch routing (queue file → action calls) without
-needing a live Talon process.
+needing a live Talon process. Also runs the help panel's page-turn
+actions (ui/actions/help.py) under the same stubs.
 """
 
+import contextlib
+import importlib
 import importlib.util
 import os
 import pathlib
 import sys
 import types
 
-from .common import DIM, RESET, TEST_DRIVER_PY, test
+from .common import DIM, REPO, RESET, TEST_DRIVER_PY, test
 
 # =============================================================================
 # Layer 3 — Talon-stubbed (prose_overlay_test_driver.py)
@@ -72,6 +75,49 @@ def _import_test_driver_fresh() -> types.ModuleType:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+@contextlib.contextmanager
+def _help_modules(fake_instance):
+    """Yield (ui.actions.help, ui.render.help) imported as a real package.
+
+    The page-turn actions import HELP_PAGES lazily by relative path, so the
+    package is rooted at the repo folder (``__path__``) and that path resolves
+    exactly as it does in Talon. ``internal.instance`` is stubbed to hold the
+    fake state; ``core.kit`` is stubbed because it imports utils.overlay_kit
+    from outside this repo. Every sys.modules entry added here is removed on
+    exit so later layers see the stubs they installed themselves.
+    """
+    pkg_name = "po_help_pkg"
+    saved = dict(sys.modules)
+
+    pkg = types.ModuleType(pkg_name)
+    pkg.__path__ = [str(REPO)]
+    inst_stub = types.ModuleType(f"{pkg_name}.internal.instance")
+    inst_stub.instance = fake_instance
+    kit_stub = types.ModuleType(f"{pkg_name}.core.kit")
+    kit_stub.draw_panel_frame = lambda *a, **k: None
+    kit_stub.draw_separator = lambda *a, **k: None
+    skia_canvas = types.ModuleType("talon.skia.canvas")
+    skia_canvas.Canvas = object
+    talon_ui = types.ModuleType("talon.ui")
+    talon_ui.Rect = object
+
+    sys.modules[pkg_name] = pkg
+    sys.modules[f"{pkg_name}.internal.instance"] = inst_stub
+    sys.modules[f"{pkg_name}.core.kit"] = kit_stub
+    sys.modules.setdefault("talon.skia", types.ModuleType("talon.skia"))
+    sys.modules.setdefault("talon.skia.canvas", skia_canvas)
+    sys.modules.setdefault("talon.ui", talon_ui)
+    try:
+        yield (
+            importlib.import_module(f"{pkg_name}.ui.actions.help"),
+            importlib.import_module(f"{pkg_name}.ui.render.help"),
+        )
+    finally:
+        for name in set(sys.modules) - set(saved):
+            del sys.modules[name]
+        sys.modules.update(saved)
 
 
 def run_layer_3() -> None:
@@ -243,3 +289,23 @@ def run_layer_3() -> None:
         Actions.prose_overlay_test_set(0)
         assert not flag_path.exists(), "flag file should be removed"
         assert any(c[0] == "cancel" for c in cron_log), f"cron.cancel should be called: {cron_log}"
+
+    with test("L3", "L3.11", "help next / help back turn the help page and wrap at both ends"):
+        refreshes: list = []
+        fake = types.SimpleNamespace(
+            state=types.SimpleNamespace(help_page=0),
+            runtime=types.SimpleNamespace(
+                canvas=types.SimpleNamespace(refresh=lambda: refreshes.append(1)),
+            ),
+        )
+        with _help_modules(fake) as (help_actions, help_render):
+            pages = len(help_render.HELP_PAGES)
+            assert pages > 1, f"need at least two help pages to test wrapping; got {pages}"
+            help_actions.Actions.prose_overlay_help_next()
+            assert fake.state.help_page == 1, fake.state.help_page
+            help_actions.Actions.prose_overlay_help_back()
+            help_actions.Actions.prose_overlay_help_back()
+            assert fake.state.help_page == pages - 1, (fake.state.help_page, pages)
+            help_actions.Actions.prose_overlay_help_next()
+            assert fake.state.help_page == 0, fake.state.help_page
+            assert len(refreshes) == 4, f"each page turn should refresh the canvas once; got {len(refreshes)}"

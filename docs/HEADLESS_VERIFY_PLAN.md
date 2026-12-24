@@ -96,6 +96,7 @@ queue-dispatch and runtime-toggle behavior.
 | L3.8 | Appending a JSON line to the queue + calling `_tick` advances `_pos` and dispatches | queue tail logic |
 | L3.9 | `prose_overlay_test_set(1)` creates the flag file (runtime toggle, e979025) | enable path |
 | L3.10 | `prose_overlay_test_set(0)` removes the flag file (runtime toggle, e979025) | disable path |
+| L3.11 | `prose_overlay_help_next` / `prose_overlay_help_back` turn `help_page` and wrap at both ends, with `HELP_PAGES` imported from `ui/render/help.py` | help paging |
 
 ### Layer 4 — Meta (codebase portability audit)
 

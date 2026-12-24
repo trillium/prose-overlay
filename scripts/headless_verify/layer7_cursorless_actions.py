@@ -59,7 +59,14 @@ import json
 import pathlib
 import subprocess
 
-import yaml
+try:
+    import yaml
+except ImportError:
+    # PyYAML ships with system python, not with Talon's bundled runtime.
+    # This harness module must stay import-safe under Talon (which loads
+    # every .py under user/); the loader below already catches Exception
+    # and records a skip reason when yaml is missing.
+    yaml = None
 
 from .common import DIM, RESET, REPO, test
 

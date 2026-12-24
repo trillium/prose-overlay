@@ -4,7 +4,8 @@ Loads ui/test_driver.py via spec_from_file_location AFTER installing
 stubs for `talon` + `talon.lib.js` + friends in sys.modules. Verifies
 the driver's dispatch routing (queue file → action calls) without
 needing a live Talon process. Also runs the help panel's page-turn
-actions (ui/actions/help.py) under the same stubs.
+actions (ui/actions/help.py) and the prose selected action
+(ui/actions/visibility.py) under the same kind of stubs.
 """
 
 import contextlib
@@ -15,7 +16,7 @@ import pathlib
 import sys
 import types
 
-from .common import DIM, REPO, RESET, TEST_DRIVER_PY, test
+from .common import DIM, REPO, RESET, TEST_DRIVER_PY, _load_state_module, test
 
 # =============================================================================
 # Layer 3 — Talon-stubbed (prose_overlay_test_driver.py)
@@ -78,21 +79,36 @@ def _import_test_driver_fresh() -> types.ModuleType:
 
 
 @contextlib.contextmanager
+def _repo_package(pkg_name: str):
+    """Root a package named pkg_name at the repo folder for the block.
+
+    Relative imports inside ui/ then resolve exactly as they do in Talon.
+    Callers install their stubs into sys.modules inside the block; every
+    entry added or replaced there is put back on exit, so later layers see
+    the stubs they installed themselves.
+    """
+    saved = dict(sys.modules)
+    pkg = types.ModuleType(pkg_name)
+    pkg.__path__ = [str(REPO)]
+    sys.modules[pkg_name] = pkg
+    try:
+        yield
+    finally:
+        for name in set(sys.modules) - set(saved):
+            del sys.modules[name]
+        sys.modules.update(saved)
+
+
+@contextlib.contextmanager
 def _help_modules(fake_instance):
     """Yield (ui.actions.help, ui.render.help) imported as a real package.
 
     The page-turn actions import HELP_PAGES lazily by relative path, so the
-    package is rooted at the repo folder (``__path__``) and that path resolves
-    exactly as it does in Talon. ``internal.instance`` is stubbed to hold the
-    fake state; ``core.kit`` is stubbed because it imports utils.overlay_kit
-    from outside this repo. Every sys.modules entry added here is removed on
-    exit so later layers see the stubs they installed themselves.
+    package is rooted at the repo folder. ``internal.instance`` is stubbed to
+    hold the fake state; ``core.kit`` is stubbed because it imports
+    utils.overlay_kit from outside this repo.
     """
     pkg_name = "po_help_pkg"
-    saved = dict(sys.modules)
-
-    pkg = types.ModuleType(pkg_name)
-    pkg.__path__ = [str(REPO)]
     inst_stub = types.ModuleType(f"{pkg_name}.internal.instance")
     inst_stub.instance = fake_instance
     kit_stub = types.ModuleType(f"{pkg_name}.core.kit")
@@ -103,21 +119,92 @@ def _help_modules(fake_instance):
     talon_ui = types.ModuleType("talon.ui")
     talon_ui.Rect = object
 
-    sys.modules[pkg_name] = pkg
-    sys.modules[f"{pkg_name}.internal.instance"] = inst_stub
-    sys.modules[f"{pkg_name}.core.kit"] = kit_stub
-    sys.modules.setdefault("talon.skia", types.ModuleType("talon.skia"))
-    sys.modules.setdefault("talon.skia.canvas", skia_canvas)
-    sys.modules.setdefault("talon.ui", talon_ui)
-    try:
+    with _repo_package(pkg_name):
+        sys.modules[f"{pkg_name}.internal.instance"] = inst_stub
+        sys.modules[f"{pkg_name}.core.kit"] = kit_stub
+        sys.modules.setdefault("talon.skia", types.ModuleType("talon.skia"))
+        sys.modules.setdefault("talon.skia.canvas", skia_canvas)
+        sys.modules.setdefault("talon.ui", talon_ui)
         yield (
             importlib.import_module(f"{pkg_name}.ui.actions.help"),
             importlib.import_module(f"{pkg_name}.ui.render.help"),
         )
-    finally:
-        for name in set(sys.modules) - set(saved):
-            del sys.modules[name]
-        sys.modules.update(saved)
+
+
+class _OverlayCanvasStandIn:
+    """Mirrors ui/render/canvas.OverlayCanvas: is_showing turns True on show()."""
+    def __init__(self):
+        self.is_showing = False
+    def show(self):
+        self.is_showing = True
+
+
+def _visibility_instance(canvas) -> types.SimpleNamespace:
+    """The instance fields prose_overlay_show reads and writes."""
+    return types.SimpleNamespace(
+        state=types.SimpleNamespace(
+            buffer=_load_state_module().ProseBuffer(),
+            target_window_title="",
+            target_recall_name=None,
+        ),
+        runtime=types.SimpleNamespace(
+            canvas=canvas,
+            viewport=types.SimpleNamespace(
+                set_anchor_rect=lambda rect: None,
+                set_scroll_offset=lambda offset: None,
+            ),
+        ),
+    )
+
+
+@contextlib.contextmanager
+def _visibility_module(fake_instance, enabled: bool, selection: str, calls: list):
+    """Yield ui.actions.visibility imported as a real package under Talon stubs.
+
+    ``actions.user.prose_overlay_show`` runs the module's own show action, so
+    ``user.prose_overlay_enabled`` decides whether the canvas opens, as in
+    Talon. Every other ``actions.user`` call is recorded in ``calls``.
+    ``core.actions_core``, the cursor helpers and the debug emitter are
+    stubbed: their real modules load the JS hat allocator, the flash overlay
+    and the debug state file.
+    """
+    pkg_name = "po_visibility_pkg"
+    loaded: dict = {}
+
+    class _User:
+        def __getattr__(self, name: str):
+            if name == "prose_overlay_show":
+                return loaded["visibility"].Actions.prose_overlay_show
+            return _StubAction(calls, name)
+
+    talon = types.ModuleType("talon")
+    talon.Module = lambda: _StubModule()
+    talon.actions = types.SimpleNamespace(
+        user=_User(),
+        edit=types.SimpleNamespace(selected_text=lambda: selection),
+        mode=types.SimpleNamespace(enable=lambda mode: None),
+    )
+    talon.settings = types.SimpleNamespace(
+        get=lambda name: {"user.prose_overlay_enabled": enabled}[name],
+    )
+    talon.ui = types.SimpleNamespace(
+        active_window=lambda: types.SimpleNamespace(title="Notes", rect=None),
+    )
+    stubs = {
+        "internal.instance": {"instance": fake_instance},
+        "internal.debug": {"emit_if_changed": lambda *a, **k: None},
+        "core.actions_core": {"_recompute_hats": lambda: None, "_sync_tags": lambda: None},
+        "ui.actions.cursor": {"_prose_overlay_clear_cursor": lambda: None},
+    }
+
+    with _repo_package(pkg_name):
+        sys.modules["talon"] = talon
+        for rel_name, attrs in stubs.items():
+            stub = types.ModuleType(f"{pkg_name}.{rel_name}")
+            vars(stub).update(attrs)
+            sys.modules[stub.__name__] = stub
+        loaded["visibility"] = importlib.import_module(f"{pkg_name}.ui.actions.visibility")
+        yield loaded["visibility"]
 
 
 def run_layer_3() -> None:
@@ -309,3 +396,26 @@ def run_layer_3() -> None:
             help_actions.Actions.prose_overlay_help_next()
             assert fake.state.help_page == 0, fake.state.help_page
             assert len(refreshes) == 4, f"each page turn should refresh the canvas once; got {len(refreshes)}"
+
+    # Bug fix: with the overlay turned off by setting, prose selected used to
+    # add the selection to the hidden buffer, where it waited until the next
+    # show cleared it.
+    selection = "the quick brown fox"
+
+    with test("L3", "L3.12", "prose selected with the overlay turned off adds nothing to the buffer"):
+        calls: list = []
+        canvas = _OverlayCanvasStandIn()
+        with _visibility_module(_visibility_instance(canvas), False, selection, calls) as vis:
+            vis.Actions.prose_overlay_show_with_selection()
+        assert not canvas.is_showing, "the overlay is off, so the canvas should stay closed"
+        added = [c for c in calls if c[0] == "prose_overlay_add_text"]
+        assert added == [], f"the selection should not reach the hidden buffer: {added}"
+
+    with test("L3", "L3.12b", "prose selected with the overlay on seeds the buffer with the selection"):
+        calls = []
+        canvas = _OverlayCanvasStandIn()
+        with _visibility_module(_visibility_instance(canvas), True, selection, calls) as vis:
+            vis.Actions.prose_overlay_show_with_selection()
+        assert canvas.is_showing, "prose_overlay_show should open the canvas"
+        added = [c for c in calls if c[0] == "prose_overlay_add_text"]
+        assert added == [("prose_overlay_add_text", (selection,), {})], added

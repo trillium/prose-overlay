@@ -97,6 +97,8 @@ queue-dispatch and runtime-toggle behavior.
 | L3.9 | `prose_overlay_test_set(1)` creates the flag file (runtime toggle, e979025) | enable path |
 | L3.10 | `prose_overlay_test_set(0)` removes the flag file (runtime toggle, e979025) | disable path |
 | L3.11 | `prose_overlay_help_next` / `prose_overlay_help_back` turn `help_page` and wrap at both ends, with `HELP_PAGES` imported from `ui/render/help.py` | help paging |
+| L3.12 | `prose_overlay_show_with_selection` with `user.prose_overlay_enabled` off leaves the canvas closed and calls no `prose_overlay_add_text` | no selection in a hidden buffer |
+| L3.12b | `prose_overlay_show_with_selection` with the overlay on opens the canvas and adds the selection once | selection seeding |
 
 ### Layer 4 — Meta (codebase portability audit)
 

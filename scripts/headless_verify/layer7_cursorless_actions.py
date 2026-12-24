@@ -13,7 +13,7 @@ Per the Layer 7 charter (this file's header comment + accompanying
 `docs/CURSORLESS_ACTIONS_COVERAGE.md`), this MVP:
 
   - loads every `actions/*.yml` fixture from the submodule at
-    `tests/cursorless-upstream/`;
+    `tests/.cursorless-upstream/`;
   - filters via layered allow-lists keyed on ``command.action.name`` AND
     target shape (mark type, modifier type). Anything outside the shipped
     surface silently DIM-skips so a future action landing shifts fixtures
@@ -68,10 +68,11 @@ from .common import DIM, RESET, REPO, test
 # =============================================================================
 
 
+# Same dot-named submodule root as Layer 6; see the note there on the dot.
 _FIXTURE_ROOT = (
     REPO
     / "tests"
-    / "cursorless-upstream"
+    / ".cursorless-upstream"
     / "data"
     / "fixtures"
     / "recorded"
@@ -776,7 +777,7 @@ def run_layer_7() -> None:
         ):
             raise AssertionError(
                 f"submodule dir missing: {_FIXTURE_ROOT} — did you run "
-                "`git submodule update --init tests/cursorless-upstream`?"
+                "`git submodule update --init tests/.cursorless-upstream`?"
             )
         return
 

@@ -6,7 +6,7 @@ fixtures into the prose-overlay headless suite. Per
 path — MVP), this layer:
 
   - loads every `hatTokenMap/*.yml` fixture from the submodule at
-    `tests/cursorless-upstream/` (see §4 Option A + submodule pin);
+    `tests/.cursorless-upstream/` (see §4 Option A + submodule pin);
   - filters via an ALLOW-list keyed on `command.action.name` matching
     the shipped-actions set from L2.9 `ACTIONS_MUST_HAVE`;
   - tokenizes each fixture's `initialState.documentContents` by
@@ -68,11 +68,14 @@ from .common import DIM, HAT_JS, RESET, test
 # =============================================================================
 
 
-# Submodule root — see .gitmodules + scope doc §4 Option A.
+# Submodule root — see .gitmodules + scope doc §4 Option A. The folder name
+# starts with a dot because Talon loads every file under this plugin's folder
+# but skips dot-named paths; without it Talon imports the vendored
+# cursorless-talon copy, which collides with the real one.
 _FIXTURE_ROOT = (
     pathlib.Path(__file__).resolve().parent.parent.parent
     / "tests"
-    / "cursorless-upstream"
+    / ".cursorless-upstream"
     / "data"
     / "fixtures"
     / "recorded"
@@ -327,7 +330,7 @@ def run_layer_6() -> None:
         ):
             raise AssertionError(
                 f"submodule dir missing: {_FIXTURE_ROOT} — did you run "
-                "`git submodule update --init tests/cursorless-upstream`?"
+                "`git submodule update --init tests/.cursorless-upstream`?"
             )
         return
 

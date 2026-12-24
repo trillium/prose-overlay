@@ -8,7 +8,7 @@
 ## What Layer 7 is (and isn't)
 
 Layer 7 walks every fixture under
-`tests/cursorless-upstream/data/fixtures/recorded/actions/*.yml`, filters to
+`tests/.cursorless-upstream/data/fixtures/recorded/actions/*.yml`, filters to
 the subset our JS bundle can geometrically process, calls
 `globalThis.proseRunAction` from `js/prose_actions.js`, applies the returned
 edit plan in pure Python, and asserts the resulting `documentContents` +

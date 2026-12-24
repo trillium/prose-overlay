@@ -438,7 +438,7 @@ def build_bubble_layouts(
     Args:
         state: The pure ``_State`` snapshot (see
             ``internal/instance.py``). Read only. Fields consumed:
-            ``homophone_panel_alts``, ``shape_assignments``. Other state
+            ``homophone_panel_alts``, ``hats.shape_assignments``. Other state
             is ignored; token flagging is already encoded in
             ``homophone_panel_alts`` (populated by
             ``compute_panel_alts``, which itself gates on flag+shape).
@@ -505,7 +505,7 @@ def build_bubble_layouts(
     if not panel_alts:
         return []
     shape_assignments: dict[int, str] = (
-        getattr(state, "shape_assignments", {}) or {}
+        getattr(getattr(state, "hats", None), "shape_assignments", {}) or {}
     )
 
     rows = _flow_rows(token_widths, max_row_w)

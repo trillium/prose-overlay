@@ -273,8 +273,8 @@ def layout(
         state: The pure ``_State`` snapshot (see
             ``internal/instance.py``). Fields consumed: ``buffer``,
             ``screen_rect``, ``window_scoped``, ``homophone_hint``,
-            ``homophone_shapes``, ``shape_assignments``,
-            ``position_assignments``, ``homophone_panel_alts``,
+            ``homophone_shapes``, ``hats.shape_assignments``,
+            ``hats.position_assignments``, ``homophone_panel_alts``,
             ``flash_state``. Each sub-builder reads its own required
             fields; consult their docstrings for the full contract.
         canvas: A live ``talon.skia.canvas.Canvas`` or any object

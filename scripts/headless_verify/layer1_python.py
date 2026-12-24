@@ -1725,12 +1725,14 @@ def run_layer_1() -> None:
     _DC = dc_mod_lt
     _LTL = layout_mod_lt
 
-    # Tiny state stub — layout_tokens only reads .shape_assignments and
-    # .position_assignments. A dataclass-equal-ish object suffices.
+    # Tiny state stub — layout_tokens only reads .hats.shape_assignments and
+    # .hats.position_assignments, laid out as on _State.
     class _StateStub:
         def __init__(self, shape=None, position=None):
-            self.shape_assignments = shape or {}
-            self.position_assignments = position or {}
+            self.hats = _types_lt.SimpleNamespace(
+                shape_assignments=shape or {},
+                position_assignments=position or {},
+            )
 
     with test("L1", "L1.67", "build_token_layouts([]) → []"):
         # Empty tokens list returns empty list, no rows, no exceptions.
@@ -1995,8 +1997,8 @@ def run_layer_1() -> None:
             shape={0: "wing"},
             position={0: (0, 2)},
         )
-        shape_before = dict(st.shape_assignments)
-        pos_before = dict(st.position_assignments)
+        shape_before = dict(st.hats.shape_assignments)
+        pos_before = dict(st.hats.position_assignments)
         tokens_arg = ["there"]
         widths_arg = [40.0]
         flagged_arg = {0}
@@ -2014,13 +2016,38 @@ def run_layer_1() -> None:
             hat_assignments=hats_arg,
             per_char_widths=pcw_arg,
         )
-        assert st.shape_assignments == shape_before
-        assert st.position_assignments == pos_before
+        assert st.hats.shape_assignments == shape_before
+        assert st.hats.position_assignments == pos_before
         assert tokens_arg == ["there"]
         assert widths_arg == [40.0]
         assert flagged_arg == {0}
         assert hats_arg == {0: (1, "h", "gray")}
         assert pcw_arg == {0: [0.0, 8.0, 16.0, 24.0, 32.0, 40.0]}
+
+    with test("L1", "L1.78b", "real _State: shape and position maps on state.hats reach build_token_layouts"):
+        # The stubs above mirror _State's field layout; this case feeds the
+        # real dataclass so a field moving inside _State cannot leave the
+        # builder reading an attribute that no longer exists.
+        st = inst_mod._State()
+        st.hats.shape_assignments = {0: "wing"}
+        st.hats.position_assignments = {0: (2, 3)}
+        out = _build(
+            st,
+            tokens=["there"],
+            token_widths=[60.0],
+            x_origin=0.0,
+            y_start=0.0,
+            max_row_w=1000.0,
+            flagged_indices={0},
+            shape_enabled=True,
+            hat_assignments={0: (1, "h", "gray")},
+            per_char_widths={0: [0.0, 12.0, 24.0, 36.0, 48.0, 60.0]},
+        )
+        assert len(out) == 1
+        assert out[0].shape is not None, "state.hats.shape_assignments did not produce a ShapeMark"
+        segs = out[0].underline_segments
+        assert len(segs) == 3, f"state.hats.position_assignments should give 3 segments; got {len(segs)}"
+        assert segs[2].active is True
 
     # -----------------------------------------------------------------------
     # Move 4b (homophone-bubble layout builder) — ui/layout_bubbles.py
@@ -2048,11 +2075,29 @@ def run_layer_1() -> None:
     _build_bubbles = lb_mod.build_bubble_layouts
 
     # Tiny bubble state stub — layout_bubbles only reads
-    # .homophone_panel_alts and .shape_assignments.
+    # .homophone_panel_alts and .hats.shape_assignments, laid out as on _State.
     class _BubbleStateStub:
         def __init__(self, panel_alts=None, shape=None):
             self.homophone_panel_alts = panel_alts or {}
-            self.shape_assignments = shape or {}
+            self.hats = _types_lt.SimpleNamespace(shape_assignments=shape or {})
+
+    with test("L1", "L1.79b", "real _State: panel alts plus state.hats.shape_assignments → one bubble"):
+        st = inst_mod._State()
+        st.homophone_panel_alts = {0: {"yellow": "their", "blue": "they're"}}
+        st.hats.shape_assignments = {0: "play"}
+        out = _build_bubbles(
+            st,
+            tokens=["there"],
+            token_widths=[40.0],
+            x_origin=200.0,
+            y_start=200.0,
+            max_row_w=1000.0,
+            panel_rect_y=300.0,
+            panel_rect_h=50.0,
+            anchor_position="top",
+            alt_text_widths={"their": 30.0, "they're": 42.0},
+        )
+        assert len(out) == 1, f"expected 1 bubble from the real _State; got {len(out)}"
 
     with test("L1", "L1.79", "build_bubble_layouts: empty panel_alts → []"):
         # Fast-path guard: when the state carries no homophone_panel_alts,
@@ -2433,7 +2478,7 @@ def run_layer_1() -> None:
         )
         # deep-ish copies for the state maps (they're dicts of dicts)
         panel_before = {k: dict(v) for k, v in st.homophone_panel_alts.items()}
-        shape_before = dict(st.shape_assignments)
+        shape_before = dict(st.hats.shape_assignments)
         tokens_arg = ["there"]
         widths_arg = [40.0]
         atw_arg = {"their": 30.0, "they're": 42.0}
@@ -2455,9 +2500,9 @@ def run_layer_1() -> None:
             f"panel_alts mutated: before={panel_before}, "
             f"after={st.homophone_panel_alts}"
         )
-        assert st.shape_assignments == shape_before, (
+        assert st.hats.shape_assignments == shape_before, (
             f"shape_assignments mutated: before={shape_before}, "
-            f"after={st.shape_assignments}"
+            f"after={st.hats.shape_assignments}"
         )
         # Argument lists / dicts unchanged.
         assert tokens_arg == ["there"]
@@ -3683,8 +3728,8 @@ def run_layer_1() -> None:
         st.window_scoped = window_scoped
         st.homophone_hint = homophone_hint
         st.homophone_shapes = homophone_shapes
-        st.shape_assignments = shape_assignments or {}
-        st.position_assignments = position_assignments or {}
+        st.hats.shape_assignments = shape_assignments or {}
+        st.hats.position_assignments = position_assignments or {}
         st.homophone_panel_alts = homophone_panel_alts or {}
         st.flash_state = flash_state or {}
         st.help_visible = help_visible
@@ -3936,16 +3981,16 @@ def run_layer_1() -> None:
                 position_assignments={0: (0, 2)},
             )
             # Snapshot pre-call.
-            shape_before = dict(st.shape_assignments)
-            pos_before = dict(st.position_assignments)
+            shape_before = dict(st.hats.shape_assignments)
+            pos_before = dict(st.hats.position_assignments)
             homo_alts_before = dict(st.homophone_panel_alts)
             flash_before = dict(st.flash_state)
 
             canvas = _FakeCanvas()
             _compose_layout(st, canvas, _FakeOverlay())
 
-            assert st.shape_assignments == shape_before, "shape mutated"
-            assert st.position_assignments == pos_before, "position mutated"
+            assert st.hats.shape_assignments == shape_before, "shape mutated"
+            assert st.hats.position_assignments == pos_before, "position mutated"
             assert st.homophone_panel_alts == homo_alts_before, "alts mutated"
             assert st.flash_state == flash_before, "flash mutated"
             # Buffer tokens should be unchanged.

@@ -248,7 +248,7 @@ def _shape_for_token(
 
     Mirrors ``ui/draw_tokens.py``'s shape branch. Requires a
     resolved ``shape_name`` (already looked up from
-    ``state.shape_assignments`` by the caller — the caller decides
+    ``state.hats.shape_assignments`` by the caller — the caller decides
     whether ``shape_enabled`` is on). The shape lives on a
     DIFFERENT character than the letter hat per
     ``shim.shapes.shape_char_position`` (t[h]{e}re: bracket = letter
@@ -412,8 +412,8 @@ def build_token_layouts(
     Args:
         state: The pure ``_State`` snapshot (see
             ``internal/instance.py``). Read only. Fields consumed:
-            ``shape_assignments``, ``position_assignments``. Other
-            fields — ``buffer``, ``homophone_hint``, etc. — are the
+            ``hats.shape_assignments``, ``hats.position_assignments``.
+            Other fields — ``buffer``, ``homophone_hint``, etc. — are the
             caller's responsibility to resolve into ``tokens`` and
             ``flagged_indices``.
         tokens: The token strings in buffer order. One per token.
@@ -438,7 +438,7 @@ def build_token_layouts(
             ``internal.homophones.flagged_indices(tokens)`` (or an
             equivalent stub in tests). Absent → no underlines.
         shape_enabled: When True, tokens present in
-            ``state.shape_assignments`` also receive a ``ShapeMark``.
+            ``state.hats.shape_assignments`` also receive a ``ShapeMark``.
             Mirrors the ``shape_enabled`` flag in
             ``_draw_token_rows`` — the resolution of what "enabled"
             means (settings + module flag) happens above the builder.
@@ -478,11 +478,12 @@ def build_token_layouts(
         return []
 
     # State reads. state may be a stub in tests (any object exposing
-    # `.shape_assignments` and `.position_assignments`), so we access
-    # via getattr with a default rather than assuming _State's shape.
-    shape_assignments: dict[int, str] = getattr(state, "shape_assignments", {}) or {}
+    # `.hats.shape_assignments` and `.hats.position_assignments`), so we
+    # access via getattr with a default rather than assuming _State's shape.
+    hats = getattr(state, "hats", None)
+    shape_assignments: dict[int, str] = getattr(hats, "shape_assignments", {}) or {}
     position_assignments: dict[int, tuple[int, int]] = (
-        getattr(state, "position_assignments", {}) or {}
+        getattr(hats, "position_assignments", {}) or {}
     )
 
     rows = _flow_rows(token_widths, max_row_w)

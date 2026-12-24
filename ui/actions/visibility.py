@@ -108,10 +108,14 @@ class Actions:
 
         Copies selected text from the active window, opens the overlay,
         and pre-populates the buffer. Falls back to an empty overlay when
-        nothing is selected.
+        nothing is selected. Adds nothing when the show did not open the
+        canvas (user.prose_overlay_enabled off), so no selection waits in a
+        hidden buffer.
         """
         text = actions.edit.selected_text()
         actions.user.prose_overlay_show()
+        if not instance.runtime.canvas.is_showing:
+            return
         if text:
             actions.user.prose_overlay_add_text(text)
 

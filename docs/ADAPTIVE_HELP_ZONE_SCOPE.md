@@ -2,7 +2,7 @@
 
 > Doc-only scope. No code touched. Retirement Forge on `ui/*` is running in parallel — do not race it.
 >
-> Related: `docs/SCENARIOS.md §S5`, `docs/POTENTIALLY_MISSED.md §F`, `docs/FEATURE_PARITY.md §0b`.
+> Related: `docs/SCENARIOS.md §S5`, `docs/archive/POTENTIALLY_MISSED.md §F`, `docs/FEATURE_PARITY.md §0b`.
 
 ## §0. Executive summary
 

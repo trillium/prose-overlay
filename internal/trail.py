@@ -7,7 +7,7 @@ module near-inert — no fd is opened, no signal handler is registered,
 
 To disable: ``unset PROSE_OVERLAY_TRAIL`` and restart Talon. The flag is
 checked once at module import; there is no runtime toggle. See
-``docs/STACK_OVERFLOW_PAPER_TRAIL_PLAN.md`` for the full slice tree.
+``docs/archive/STACK_OVERFLOW_PAPER_TRAIL_PLAN.md`` for the full slice tree.
 
 Slice B: JS bridges call ``begin_command`` before the risky ``_fn(...)``
 and ``end_command`` after. The preamble lands on disk via ``tmp +

@@ -63,7 +63,7 @@ overlay test on: user.prose_overlay_test_set(1)
 overlay test off: user.prose_overlay_test_set(0)
 overlay test status: user.prose_overlay_test_status()
 
-# Homophone underline indicator (slice A — docs/HOMOPHONE_UI_PLAN.md)
+# Homophone underline indicator (slice A — docs/archive/HOMOPHONE_UI_PLAN.md)
 overlay hints homo on: user.prose_overlay_set_homophone_hint(1)
 overlay hints homo off: user.prose_overlay_set_homophone_hint(0)
 

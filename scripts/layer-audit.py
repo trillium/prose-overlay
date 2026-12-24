@@ -8,11 +8,21 @@ auditor then checks that the layer's import rules hold. Failures are "overfit"
 
 Layers (top → bottom in dependency direction):
 
-  4. UI         (ui/)         Talon canvas, voice grammar, action classes
+  4. UI         (ui/)         Talon canvas, voice grammar, action classes.
+                              Q9 (2026-07-02) split ui/ into two sublayers:
+                                UI-ACTIONS (ui/actions/) — Talon action classes,
+                                              voice command surface, event
+                                              handlers. Wires user speech to
+                                              state mutations + refresh calls.
+                                UI-RENDER  (ui/render/) — pure/near-pure paint
+                                              + layout code. Never imports from
+                                              UI-ACTIONS. Invariant I6 enforces
+                                              this direction so render can be
+                                              lifted into headless tests.
                               The root prose_overlay.py also counts as UI —
                               it's the Talon entry point that wires settings,
                               tags, contexts, and imports every action module.
-  3. SHIM       (shim/)       Talon ↔ {INTERNAL, CURSORLESS} bridges; the
+  3. SHIM       (core/)       Talon ↔ {INTERNAL, CURSORLESS} bridges; the
                               only layer allowed to import from both above
                               and below.
   2. CURSORLESS (cursorless/) Python re-impl of cursorless logic; ports
@@ -50,8 +60,17 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 LAYER_DIRS: dict[str, str] = {
     "internal":   "INTERNAL",
     "cursorless": "CURSORLESS",
-    "shim":       "SHIM",
+    "core":       "SHIM",
     "ui":         "UI",
+}
+
+# Q9 — sublayers inside ui/. Files inside ui/actions/ classify as
+# UI-ACTIONS; files inside ui/render/ classify as UI-RENDER. Both roll up
+# into UI for the existing invariants (I1-I5), and the direction between
+# them is enforced by I6 (render must not import from actions).
+UI_SUBLAYERS: dict[str, str] = {
+    "actions": "UI-ACTIONS",
+    "render":  "UI-RENDER",
 }
 
 ROOT_UI_FILES: set[str] = {
@@ -60,7 +79,14 @@ ROOT_UI_FILES: set[str] = {
 
 
 def layer_of(path: pathlib.Path) -> str | None:
-    """Return the layer name for a given .py path, or None if uncategorized."""
+    """Return the layer name for a given .py path, or None if uncategorized.
+
+    Layers are the coarse buckets used by invariants I1-I5 (INTERNAL,
+    CURSORLESS, SHIM, UI). Files inside ui/actions/ and ui/render/ both
+    return "UI" here so those invariants apply uniformly across the
+    entire ui/ tree. Use ``ui_sublayer_of`` for the finer-grained
+    UI-ACTIONS vs UI-RENDER distinction that I6 enforces.
+    """
     rel = path.relative_to(REPO)
     if rel.parent == pathlib.Path("."):
         if rel.name == "__init__.py":
@@ -68,12 +94,33 @@ def layer_of(path: pathlib.Path) -> str | None:
         if rel.name in ROOT_UI_FILES:
             return "UI"
         return None
+    # Nested inside ui/actions/ or ui/render/ (Q9 split).
+    if len(rel.parts) >= 3 and rel.parts[0] == "ui" and rel.parts[1] in UI_SUBLAYERS:
+        if rel.name == "__init__.py":
+            return None
+        return "UI"
     layer = LAYER_DIRS.get(rel.parent.name)
     if layer is None:
         return None
     if rel.name == "__init__.py":
         return None  # ignore empty package markers inside layer dirs
     return layer
+
+
+def ui_sublayer_of(path: pathlib.Path) -> str | None:
+    """Return "UI-ACTIONS" / "UI-RENDER" for a ui/actions/*.py or
+    ui/render/*.py file, otherwise None.
+
+    Used only by I6 to enforce the render-must-not-import-from-actions
+    direction. Files at the ui/ root (currently only __init__.py) and
+    every non-ui file return None.
+    """
+    rel = path.relative_to(REPO)
+    if len(rel.parts) >= 3 and rel.parts[0] == "ui" and rel.parts[1] in UI_SUBLAYERS:
+        if rel.name == "__init__.py":
+            return None
+        return UI_SUBLAYERS[rel.parts[1]]
+    return None
 
 
 # -----------------------------------------------------------------------------
@@ -97,6 +144,20 @@ UI_BYPASS_RE = re.compile(
     re.MULTILINE,
 )
 
+# Q9 — I6 direction: UI-RENDER files (ui/render/*.py) must not import from
+# UI-ACTIONS. Render is the pure/near-pure paint + layout code; wiring it to
+# actions would make it un-testable in isolation and create an import cycle
+# (actions already depends on render via ..render.flash_overlay). Matches any
+# relative import that names `actions` as the first segment after the leading
+# dots, e.g.
+#   from ..actions.foo import ...    (a file inside ui/render/ referencing sibling actions/)
+#   from ..actions import foo        (bare submodule reference)
+UI_RENDER_IMPORTS_ACTIONS_RE = re.compile(
+    r"^\s*from\s+\.+actions(?:\.[\w_]+)*\s+import\b|"
+    r"^\s*from\s+\.+\s+import\s+actions\b",
+    re.MULTILINE,
+)
+
 
 def top_level_talon_imports(path: pathlib.Path) -> list[tuple[int, str]]:
     """Return (lineno, line) pairs for top-level talon imports."""
@@ -109,6 +170,27 @@ def top_level_talon_imports(path: pathlib.Path) -> list[tuple[int, str]]:
 
 def imports_cursorless_resolver(path: pathlib.Path) -> bool:
     return bool(UI_BYPASS_RE.search(path.read_text(encoding="utf-8")))
+
+
+def render_imports_from_actions(path: pathlib.Path) -> list[tuple[int, str]]:
+    """Return (lineno, line) pairs for every ui/actions import inside a
+    UI-RENDER file.
+
+    Used only by I6. Empty list = clean.
+    """
+    out: list[tuple[int, str]] = []
+    text = path.read_text(encoding="utf-8")
+    for i, line in enumerate(text.splitlines(), start=1):
+        # Skip lines that are entirely comments — the goal is to catch
+        # live imports, and a "see ui/actions/foo.py" comment in a
+        # docstring shouldn't trip. `UI_RENDER_IMPORTS_ACTIONS_RE`
+        # anchors on `from` so blank/comment lines never match, but
+        # the belt-and-braces filter also drops leading-# lines.
+        if line.lstrip().startswith("#"):
+            continue
+        if UI_RENDER_IMPORTS_ACTIONS_RE.match(line):
+            out.append((i, line.strip()))
+    return out
 
 
 # -----------------------------------------------------------------------------
@@ -174,7 +256,7 @@ def check_invariant_3_ui_no_resolver(py_files: list[pathlib.Path]) -> None:
             continue
         if imports_cursorless_resolver(p):
             warn(
-                "I3.UI_BYPASSES_SHIM",
+                "I3.UI_BYPASSES_CORE",
                 f"{_rel(p)} — UI layer file imports CURSORLESS layer directly. "
                 f"Refactor: route through a SHIM module instead.",
             )
@@ -191,6 +273,32 @@ def check_invariant_4_all_files_categorized(py_files: list[pathlib.Path]) -> Non
                 f"Move into internal/, cursorless/, shim/, or ui/, "
                 f"or add to ROOT_UI_FILES in scripts/layer-audit.py "
                 f"if it is another Talon entry point.",
+            )
+
+
+def check_invariant_6_ui_render_no_actions(py_files: list[pathlib.Path]) -> None:
+    """UI-RENDER files (ui/render/*.py) must not import from UI-ACTIONS
+    (ui/actions/*.py).
+
+    Q9 direction rule: render is the pure/near-pure paint + layout code that
+    should be testable in isolation. Actions depends on render (e.g.
+    ui/actions/cursor.py imports from ui/render/flash_overlay.py); reversing
+    that direction would create an import cycle AND yoke render to the Talon
+    action_class registration surface that makes actions untestable headless.
+    """
+    for p in py_files:
+        if ui_sublayer_of(p) != "UI-RENDER":
+            continue
+        hits = render_imports_from_actions(p)
+        for lineno, line in hits:
+            fail(
+                "I6.UI_RENDER_IMPORTS_ACTIONS",
+                f"{_rel(p)}:{lineno} — UI-RENDER file imports from UI-ACTIONS "
+                f"({line!r}). Refactor: move the shared symbol into a "
+                f"render-side module (see how ..render.flash_overlay was "
+                f"carved out of ui/actions/flash.py in Q9) or, if it's Talon "
+                f"state the render truly needs, plumb it in as a function "
+                f"argument.",
             )
 
 
@@ -225,6 +333,10 @@ def collect_py_files() -> list[pathlib.Path]:
       - __init__.py (empty package markers carry no logic to audit)
       - Anything outside the four layer dirs or root prose_overlay.py
         (those are flagged by I4 if they look like project files)
+
+    Q9: recurses into ui/actions/ and ui/render/ so the ui/ tree audit
+    covers the sublayer split. Every other layer dir (internal/, shim/,
+    cursorless/) remains flat and uses a non-recursive glob.
     """
     out: list[pathlib.Path] = []
     # Layer directories
@@ -232,7 +344,20 @@ def collect_py_files() -> list[pathlib.Path]:
         d = REPO / layer_dir
         if not d.is_dir():
             continue
-        out.extend(p for p in sorted(d.glob("*.py")) if p.name != "__init__.py")
+        if layer_dir == "ui":
+            # Q9: ui/ has actions/ + render/ subpackages. Collect the ui/
+            # root .py files (currently only __init__.py, filtered below)
+            # plus every .py inside the sublayer dirs.
+            out.extend(p for p in sorted(d.glob("*.py")) if p.name != "__init__.py")
+            for sub in sorted(UI_SUBLAYERS.keys()):
+                sub_d = d / sub
+                if not sub_d.is_dir():
+                    continue
+                out.extend(
+                    p for p in sorted(sub_d.glob("*.py")) if p.name != "__init__.py"
+                )
+        else:
+            out.extend(p for p in sorted(d.glob("*.py")) if p.name != "__init__.py")
     # Root entry point
     for name in sorted(ROOT_UI_FILES):
         p = REPO / name
@@ -266,6 +391,7 @@ def main() -> int:
     check_invariant_2_cursorless_no_talon(py_files)
     check_invariant_3_ui_no_resolver(py_files)
     check_invariant_5_internal_has_no_lazy_talon(py_files)
+    check_invariant_6_ui_render_no_actions(py_files)
     print_report(passed=not any(f[0] == "FAIL" for f in findings))
     return 0 if not any(f[0] == "FAIL" for f in findings) else 1
 

@@ -9,18 +9,16 @@ from typing import Optional
 
 from talon import Context, Module, actions, settings, ui
 
-from .ui.canvas import OverlayCanvas
-from .ui import draw as _draw_mod_ref
+from .ui.render.canvas import OverlayCanvas
+from .ui.render import draw as _draw_mod_ref
 from .internal.state import ProseBuffer
 from .internal.viewport import Viewport
 from ...utils.overlay_kit import DismissibleOverlay
-from .cursorless.resolve import (
-    _state as _resolve_state,
-)
+from .internal.resolve_state import _state as _resolve_state
 from .internal.instance import instance
-from .shim.actions_core import _recompute_hats, _sync_tags, _hat_to_index
+from .core.actions_core import _recompute_hats, _sync_tags, _hat_to_index
 from .internal import trail  # noqa: F401
-from .ui import test_driver  # noqa: F401
+from .ui.render import test_driver  # noqa: F401
 
 mod = Module()
 
@@ -57,30 +55,13 @@ mod.setting(
 )
 
 mod.setting(
-    "prose_overlay_use_js_resolver",
-    type=bool,
-    default=True,
-    desc=(
-        "When true (default since 2026-06-30 F9 migration), target/scope "
-        "resolution flows through cursorless's full processTargets pipeline "
-        "via the QuickJS bridge (bundle at js/prose_resolve_targets.js). "
-        "This is the native cursorless path — every modifier cursorless "
-        "supports (relativeScope, ordinal, compound, …) comes for free. "
-        "Set to false to fall back to the Python re-impl in "
-        "prose_overlay_cursorless_resolve.py, retained as a safety net "
-        "until ISC-9 retires it. Strategic goal stated 2026-06-30: native "
-        "cursorless, not rewritten."
-    ),
-)
-
-mod.setting(
     "prose_overlay_homophone_hint",
     type=bool,
     default=True,
     desc=(
         "When true, paint a dotted underline under every token whose "
         "lowercase appears in the trillium_talon homophone CSV. Slice A "
-        "of the homophone-UI exploration (docs/HOMOPHONE_UI_PLAN.md) — "
+        "of the homophone-UI exploration (docs/archive/HOMOPHONE_UI_PLAN.md) — "
         "user keep verdict received 2026-06-30, so default is ON. "
         "Toggle at runtime via 'overlay hints homo off'."
     ),
@@ -121,7 +102,7 @@ mod.setting(
         "projection layer bakes; flip on for a session via the "
         "action prose_overlay_set_cursorless_shape_allocator(1). "
         "Slice 3 of docs/BUNDLE_SHAPE_SCOPE.md; see "
-        "docs/BUNDLE_SHAPE_DECISIONS.md OQ3."
+        "docs/archive/BUNDLE_SHAPE_DECISIONS.md OQ3."
     ),
 )
 
@@ -139,13 +120,13 @@ mod.list("prose_hat_shape", desc=(
 ))
 
 
-# Populate the list from shim.shapes.HAT_SHAPES so the source of truth is
+# Populate the list from core.shapes.HAT_SHAPES so the source of truth is
 # the same tuple the renderer + allocator already read from. If a shape is
 # added/removed in shim/shapes.py, the voice vocabulary tracks automatically.
 # Each entry maps spoken_form -> spoken_form (no aliasing); HAT_SHAPES already
 # uses the Cursorless spoken-form vocabulary, so the values pass straight
 # through to the action.
-from .shim.shapes import HAT_SHAPES as _HAT_SHAPES  # noqa: E402
+from .core.shapes import HAT_SHAPES as _HAT_SHAPES  # noqa: E402
 
 _ctx_shape_list = Context()
 _ctx_shape_list.lists["user.prose_hat_shape"] = {s: s for s in _HAT_SHAPES}
@@ -164,8 +145,8 @@ def prose_hat_color(m) -> str:
 # ---------------------------------------------------------------------------
 instance.state.buffer = ProseBuffer()
 _resolve_state.buffer = instance.state.buffer  # share the ProseBuffer instance with the resolve module
-instance.state.hat_assignments = {}
-instance.state.hat_to_token = {}
+instance.state.hats.hat_assignments = {}
+instance.state.hats.hat_to_token = {}
 instance.runtime.draw_mod = _draw_mod_ref
 instance.runtime.viewport = Viewport()
 
@@ -202,7 +183,7 @@ instance.runtime.canvas = OverlayCanvas(instance.state.buffer)
 # ---------------------------------------------------------------------------
 # Import helpers from history module now that instance.runtime.canvas and
 # instance.runtime.draw_mod are set.
-from .ui.actions_history import _on_draw_history, _on_history_overlay_hide  # noqa: E402
+from .ui.actions.history import _on_draw_history, _on_history_overlay_hide  # noqa: E402
 
 instance.runtime.history_overlay = DismissibleOverlay(
     on_draw=_on_draw_history,
@@ -216,7 +197,7 @@ instance.runtime.history_overlay = DismissibleOverlay(
 # ---------------------------------------------------------------------------
 # Load persisted preferences
 # ---------------------------------------------------------------------------
-from .ui.actions_visibility import _load_prefs  # noqa: E402
+from .ui.actions.visibility import _load_prefs  # noqa: E402
 _load_prefs()
 
 
@@ -276,10 +257,18 @@ class _ShimActions:
 # ---------------------------------------------------------------------------
 # Import action sub-modules so Talon registers their action classes
 # ---------------------------------------------------------------------------
-from .ui import actions_cursor      # noqa: F401, E402
-from .ui import actions_layout      # noqa: F401, E402
-from .ui import actions_history     # noqa: F401, E402
-from .ui import actions_help        # noqa: F401, E402
-from .ui import actions_visibility  # noqa: F401, E402
-from .shim import actions_cursorless  # noqa: F401, E402
-from .shim import actions_homophones   # noqa: F401, E402
+# Q9 (2026-07-02): ui/actions/ is now a subpackage. Talon's plugin-dir
+# scanner does not recurse into subpackages, so every action module must
+# be explicitly imported here for its @mod.action_class decorators to
+# register. The previous flat ui/ layout got bring_move, delete, and
+# flash for free from that scan; the split makes them explicit.
+from .ui.actions import bring_move   # noqa: F401, E402
+from .ui.actions import cursor       # noqa: F401, E402
+from .ui.actions import delete       # noqa: F401, E402
+from .ui.actions import flash        # noqa: F401, E402
+from .ui.actions import help         # noqa: F401, E402
+from .ui.actions import history      # noqa: F401, E402
+from .ui.actions import layout       # noqa: F401, E402
+from .ui.actions import visibility   # noqa: F401, E402
+from .core import actions_cursorless  # noqa: F401, E402
+from .core import actions_homophones   # noqa: F401, E402

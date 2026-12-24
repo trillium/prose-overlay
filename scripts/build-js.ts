@@ -10,12 +10,16 @@
  *   bun scripts/build-js.ts all        # all three
  *
  * Resolves the cursorless source dir from CURSORLESS_DIR (env), defaulting to
- * ~/code/cursorless. Writes bundles into ~/code/prose-overlay/js/; the
- * sync-to-talon watcher then propagates them to the live Talon dir.
+ * ~/code/cursorless. The hats bundle is the exception: as of 2026-07-07 it
+ * builds from the standalone allocate-hats package (ALLOCATE_HATS_DIR, default
+ * ~/code/allocate-hats) — byte-identical output verified by that package's
+ * prose-equivalence golden suite against the retired cursorless-fork bundle.
+ * Writes bundles into ~/code/prose-overlay/js/, which Talon reads directly
+ * because the live plugin path is a symlink to this repo.
  *
- * After each build, prints raw + gzip sizes and the ratio of the targets
- * bundle to the hat bundle. The migration ISA (brain-z6m4) constrains the
- * targets bundle to ≤ 1.5× the hat bundle on both metrics.
+ * After each build, prints raw + gzip sizes. (The old targets ≤ 1.5× hats
+ * ratio cap from migration ISA brain-z6m4 was retired with the allocate-hats
+ * swap — the 14KB hats bundle makes that ratio meaningless.)
  */
 
 import { execSync } from "child_process";
@@ -26,10 +30,12 @@ import { gzipSync } from "zlib";
 const PROSE_OVERLAY_DIR = resolve(import.meta.dir, "..");
 const JS_OUT_DIR = `${PROSE_OVERLAY_DIR}/js`;
 const CURSORLESS_DIR = process.env.CURSORLESS_DIR || `${process.env.HOME}/code/cursorless`;
+const ALLOCATE_HATS_DIR = process.env.ALLOCATE_HATS_DIR || `${process.env.HOME}/code/allocate-hats`;
 
 interface BundleSpec {
   name: string;
-  source: string;          // relative to CURSORLESS_DIR
+  source: string;          // relative to srcDir
+  srcDir: string;          // absolute repo the bundle builds from
   outfile: string;         // absolute
 }
 
@@ -37,24 +43,27 @@ const BUNDLES: Record<"targets" | "hats" | "actions", BundleSpec> = {
   targets: {
     name: "prose_resolve_targets.js",
     source: "packages/cursorless-engine/src/actions/proseTargetsStandalone.ts",
+    srcDir: CURSORLESS_DIR,
     outfile: `${JS_OUT_DIR}/prose_resolve_targets.js`,
   },
   hats: {
     name: "prose_allocate_hats.js",
-    source: "packages/cursorless-engine/src/util/allocateHats/proseStandalone.ts",
+    source: "src/bundle.ts",
+    srcDir: ALLOCATE_HATS_DIR,
     outfile: `${JS_OUT_DIR}/prose_allocate_hats.js`,
   },
   actions: {
     name: "prose_actions.js",
     source: "packages/cursorless-engine/src/actions/proseActionsStandalone.ts",
+    srcDir: CURSORLESS_DIR,
     outfile: `${JS_OUT_DIR}/prose_actions.js`,
   },
 };
 
 function preflight(spec: BundleSpec): void {
-  const srcAbs = `${CURSORLESS_DIR}/${spec.source}`;
-  if (!existsSync(CURSORLESS_DIR)) {
-    throw new Error(`CURSORLESS_DIR=${CURSORLESS_DIR} does not exist`);
+  const srcAbs = `${spec.srcDir}/${spec.source}`;
+  if (!existsSync(spec.srcDir)) {
+    throw new Error(`Bundle source dir ${spec.srcDir} does not exist`);
   }
   if (!existsSync(srcAbs)) {
     throw new Error(`Bundle source not found: ${srcAbs}`);
@@ -67,6 +76,7 @@ function preflight(spec: BundleSpec): void {
 function build(spec: BundleSpec): { rawBytes: number; gzipBytes: number } {
   preflight(spec);
 
+  const banner = `// GENERATED — do not edit. Rebuild via \`bun scripts/build-js.ts\` from ${spec.srcDir.replace(process.env.HOME || "", "~")}.`;
   const cmd = [
     "bunx esbuild",
     `"${spec.source}"`,
@@ -75,15 +85,16 @@ function build(spec: BundleSpec): { rawBytes: number; gzipBytes: number } {
     "--platform=browser",
     "--target=es2020",
     `"--alias:lodash-es=lodash"`,
+    `--banner:js='${banner}'`,
     `--outfile="${spec.outfile}"`,
   ].join(" ");
 
   console.log(`[build] ${spec.name}`);
-  console.log(`  src:  ${CURSORLESS_DIR}/${spec.source}`);
+  console.log(`  src:  ${spec.srcDir}/${spec.source}`);
   console.log(`  out:  ${spec.outfile}`);
 
   const t0 = Date.now();
-  execSync(cmd, { cwd: CURSORLESS_DIR, stdio: "inherit" });
+  execSync(cmd, { cwd: spec.srcDir, stdio: "inherit" });
   const elapsed = Date.now() - t0;
 
   const raw = readFileSync(spec.outfile);
@@ -92,16 +103,6 @@ function build(spec: BundleSpec): { rawBytes: number; gzipBytes: number } {
   console.log(`  gzip: ${gz.length.toLocaleString()} B (${(gz.length / 1024).toFixed(1)} KB)`);
   console.log(`  time: ${elapsed} ms`);
   return { rawBytes: raw.length, gzipBytes: gz.length };
-}
-
-function reportRatio(targets: { rawBytes: number; gzipBytes: number }, hats: { rawBytes: number; gzipBytes: number }): void {
-  const rawRatio = targets.rawBytes / hats.rawBytes;
-  const gzRatio = targets.gzipBytes / hats.gzipBytes;
-  const cap = 1.5; // ISC-55, brain-z6m4
-  const fmt = (r: number) => `${r.toFixed(3)}× ${r <= cap ? "✅" : "❌ over 1.5× cap"}`;
-  console.log(`\n[ratio] targets vs hats (cap 1.5×, ISC-55):`);
-  console.log(`  raw:  ${fmt(rawRatio)}`);
-  console.log(`  gzip: ${fmt(gzRatio)}`);
 }
 
 function main(): void {
@@ -124,12 +125,11 @@ function main(): void {
     return;
   }
   // all
-  const t = build(BUNDLES.targets);
+  build(BUNDLES.targets);
   console.log();
-  const h = build(BUNDLES.hats);
+  build(BUNDLES.hats);
   console.log();
   build(BUNDLES.actions);
-  reportRatio(t, h);
 }
 
 main();

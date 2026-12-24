@@ -2,7 +2,7 @@
 
 Wires cursorless's `data/fixtures/recorded/hatTokenMap/` plaintext YAML
 fixtures into the prose-overlay headless suite. Per
-`docs/CURSORLESS_FIXTURE_HARNESS_SCOPE.md` §7 (Recommended incremental
+`docs/archive/CURSORLESS_FIXTURE_HARNESS_SCOPE.md` §7 (Recommended incremental
 path — MVP), this layer:
 
   - loads every `hatTokenMap/*.yml` fixture from the submodule at
@@ -59,7 +59,13 @@ import json
 import pathlib
 import subprocess
 
-import yaml
+try:
+    import yaml
+except ImportError:
+    # PyYAML ships with system python, not with Talon's bundled runtime.
+    # These harness modules must stay import-safe under Talon (which loads
+    # every .py under user/); fixture loading below degrades to "skipped".
+    yaml = None
 
 from .common import DIM, HAT_JS, RESET, test
 
@@ -240,6 +246,13 @@ class _FixtureCase:
     def __init__(self, path: pathlib.Path) -> None:
         self.path = path
         self.name = path.stem
+        if yaml is None:
+            self.action = None
+            self.text = ""
+            self.marks = {}
+            self.tokens = []
+            self.skip_reason = "yaml-missing"
+            return
         raw = yaml.safe_load(path.read_text())
         command = raw.get("command") or {}
         initial = raw.get("initialState") or {}

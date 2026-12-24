@@ -96,6 +96,7 @@ queue-dispatch and runtime-toggle behavior.
 | L3.8 | Appending a JSON line to the queue + calling `_tick` advances `_pos` and dispatches | queue tail logic |
 | L3.9 | `prose_overlay_test_set(1)` creates the flag file (runtime toggle, e979025) | enable path |
 | L3.10 | `prose_overlay_test_set(0)` removes the flag file (runtime toggle, e979025) | disable path |
+| L3.11 | `prose_overlay_help_next` / `prose_overlay_help_back` turn `help_page` and wrap at both ends, with `HELP_PAGES` imported from `ui/render/help.py` | help paging |
 
 ### Layer 4 — Meta (codebase portability audit)
 
@@ -107,22 +108,29 @@ modules stay talon-free so the substrate ports to non-Talon environments
 |---|---|---|
 | L4.1 | `layer-audit.py` returns 0 (no FAIL findings) | structural invariants hold |
 
-### Layer 5 — Resolver parity (F9 migration: Python ↔ JS)
+### Layer 5 — JS resolver smoke coverage (post-Q3 ISC-9)
 
-The ISC-8 contract: for each row in `MANUAL_VERIFICATION.md` whose target
-dict + buffer + expected token range can be expressed without invoking
-Talon's grammar engine, we construct a fixture, run BOTH resolvers, and
-assert:
+Historical context: this layer began life 2026-06-30 (F9 migration) as a
+Python ↔ JS parity harness. Q3 (2026-07-02, ISC-9) deleted the Python
+resolver body; the JS bundle is the sole target-resolution path. The tests
+here are retained as JS-only smoke coverage because the shape they exercise
+(target JSON → char ranges → token ranges) is exactly what production takes
+on every voice command; a regression in the bundle surfaces here before it
+surfaces live.
+
+For each row in `MANUAL_VERIFICATION.md` whose target dict + buffer +
+expected token range can be expressed without invoking Talon's grammar
+engine, we construct a fixture, run the JS bundle, and assert:
 
 ```
-python_output == js_output == expected
+js_output == expected
 ```
 
-A failure here means one of three things:
+A failure here means one of two things:
 
-1. Python and JS resolvers diverge → the F9 migration is unsafe; stop.
-2. Both resolvers disagree with `expected` → MANUAL_VERIFICATION.md is wrong.
-3. JS bundle throws on a target shape the prose grammar would construct →
+1. The JS bundle disagrees with `expected` → either a bundle regression or
+   MANUAL_VERIFICATION.md has drifted.
+2. JS bundle throws on a target shape the prose grammar would construct →
    bundle gap; file a follow-up.
 
 | ID | Test | MANUAL_VERIFICATION row |
@@ -150,15 +158,16 @@ A failure here means one of three things:
 |---|---|
 | 11 — `pre start` | Cursor-positioning is action-level; the resolver returns a token range and the action then places the cursor relative to it. Verify in Talon. |
 | 12 — `post end` | Same — action-level cursor placement after resolver returns. |
-| 16 — `take quotes air` | The cursorless JS bundle expects internal delimiter names (`quotationMark`, `parentheses`, …) where the prose grammar emits prose-side names (`quad`, `round`). Bundle errors on prose names today; bridging is a separate slice. The Python re-impl in `prose_overlay_surrounding_pair` handles these locally — when the JS default is on, this row is the live-evidence test for the bundle gap. |
-| 17 — `chuck round air` | Same surrounding-pair gap as row 16. |
 
-ISC-8 stays partial-green (`[~]`) on the back of Layer 5 — the 18 rows
-we parity-test pass (rows 16, 17 joined coverage 2026-06-30 with the
-surrounding-pair delimiter bridge in `shim/targets_js.py`), but ISC-8's
-criterion text says "every row" so the gap is documented in the ISA
-Decisions entry and gets retired once a clean live walkthrough confirms
-the remaining cursor-placement rows 11, 12 behave.
+Rows 16, 17 (surrounding pair) previously sat on this list because the
+bundle expected internal delimiter names where the prose grammar emitted
+prose-side names; the prose→bundle bridge in `shim/targets_js.py:
+_translate_modifier` landed 2026-06-30 and both rows now sit in the
+headless smoke set at L5.17 / L5.18.
+
+ISC-8 stays partial-green (`[~]`) — the 18 rows in the headless smoke set
+all pass, but ISC-8's criterion text says "every row" so it flips to `[x]`
+once a clean live walkthrough confirms rows 11, 12 behave.
 
 ### Out of scope for this plan
 
@@ -183,7 +192,7 @@ These require the live Talon process. Document the gap; do not run.
 - **Layer 2**: spawns `bun` with an inline JS that loads the bundle and calls `proseAllocateHats`. Compares JSON output to expected shape.
 - **Layer 3**: installs stub modules into `sys.modules` for `talon`, `talon.lib.js`, then imports `ui/test_driver.py`. Captures stub `actions.user.*` calls to verify routing.
 - **Layer 4**: shells out to `scripts/layer-audit.py` which asserts INTERNAL + CURSORLESS layers have zero talon imports (top-level or lazy).
-- **Layer 5**: parity harness. For each headless-testable row in MANUAL_VERIFICATION.md, builds a fixture, runs Python resolver (via the synthetic-package import trick — see the `_load_python_resolver` docstring) AND the JS bundle (via `bun`), asserts both equal each other AND the expected output.
+- **Layer 5**: JS resolver smoke coverage (post-Q3 ISC-9). For each headless-testable row in MANUAL_VERIFICATION.md, builds a fixture, runs the JS bundle (via `bun`), asserts the output equals the expected token ranges. Historically a Python ↔ JS parity harness; the Python side was retired 2026-07-02 when ISC-9 closed.
 
 Each layer's tests are functions that raise `AssertionError` on failure. The
 runner catches per-test, marks `[x]` on success and `[ ] FAIL: <reason>` on

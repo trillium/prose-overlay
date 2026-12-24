@@ -18,7 +18,7 @@ from .common import DIM, REPO, RESET, test
 # L4.3 — draw-purity ratchet (Phase A of pure-function refactor)
 # -----------------------------------------------------------------------------
 #
-# Goal: `ui/draw*.py` should ultimately be PURE paint routines — every input
+# Goal: `ui/render/draw*.py` should ultimately be PURE paint routines — every input
 # they need (settings, screen rect, action results) arrives as a function
 # argument computed upstream in a recompute pass. Reading talon runtime state
 # at paint time (settings.get / ui.main_screen / actions.X) makes draw
@@ -43,12 +43,14 @@ from .common import DIM, REPO, RESET, test
 # current tree on 2026-07-01.
 # -----------------------------------------------------------------------------
 
-# Files audited by L4.3. Any new ui/draw*.py file added later MUST be added
-# here — the test asserts the set of files covered matches what's on disk.
+# Files audited by L4.3. Any new ui/render/draw*.py file added later MUST be
+# added here — the test asserts the set of files covered matches what's on
+# disk. Q9 (2026-07-02) moved these files from ui/ to ui/render/ when the
+# ui/ package split into actions/ + render/ subpackages.
 DRAW_FILES = (
-    "ui/draw.py",
-    "ui/draw_tokens.py",
-    "ui/draw_panels.py",
+    "ui/render/draw.py",
+    "ui/render/draw_tokens.py",
+    "ui/render/draw_panels.py",
 )
 
 # Baseline populated by running the counters on the tree at 2026-07-01.
@@ -56,16 +58,17 @@ DRAW_FILES = (
 # — after which the maintainer lowers the baseline in this file.
 # Eventual target: every entry is 0 (draw is pure).
 EXPECTED_DRAW_PURITY_VIOLATIONS: dict[str, dict[str, int]] = {
-    # ui/draw.py dropped to all-zero on 2026-07-01 in Move 3 step 3/3 of
-    # the pure-function refactor: ui.main_screen() + three settings.get()
-    # calls were hoisted upstream to shim.actions_core._populate_visual_state,
-    # landing on instance.state.{screen_rect, window_scoped, homophone_hint,
+    # ui/render/draw.py (formerly ui/draw.py) dropped to all-zero on 2026-07-01
+    # in Move 3 step 3/3 of the pure-function refactor: ui.main_screen() +
+    # three settings.get() calls were hoisted upstream to
+    # shim.actions_core._populate_visual_state, landing on
+    # instance.state.{screen_rect, window_scoped, homophone_hint,
     # homophone_shapes}. draw_overlay now reads only from its args + state,
     # with a belt+braces None guard on screen_rect that returns an empty
     # Rect if paint fires before the first recompute.
-    "ui/draw.py":        {"settings_get": 0, "ui_screen": 0, "actions_dot": 0, "impure_import": 0},
-    "ui/draw_tokens.py": {"settings_get": 0, "ui_screen": 0, "actions_dot": 0, "impure_import": 0},
-    "ui/draw_panels.py": {"settings_get": 0, "ui_screen": 0, "actions_dot": 0, "impure_import": 0},
+    "ui/render/draw.py":        {"settings_get": 0, "ui_screen": 0, "actions_dot": 0, "impure_import": 0},
+    "ui/render/draw_tokens.py": {"settings_get": 0, "ui_screen": 0, "actions_dot": 0, "impure_import": 0},
+    "ui/render/draw_panels.py": {"settings_get": 0, "ui_screen": 0, "actions_dot": 0, "impure_import": 0},
 }
 
 # `talon` runtime symbols. Top-level `from talon import <one-of-these>` is a
@@ -199,7 +202,7 @@ def run_layer_4() -> None:
             result = subprocess.run(
                 [
                     sys.executable, "-m", "ruff", "check",
-                    "internal/", "shim/", "ui/", "cursorless/", "scripts/",
+                    "internal/", "core/", "ui/", "cursorless/", "scripts/",
                     "--select=F,E,W",
                     "--ignore=E501,E731",
                     "--output-format=concise",
@@ -228,7 +231,7 @@ def run_layer_4() -> None:
             "python3 -m ruff check --select=F,E,W --ignore=E501,E731 --fix ."
         )
 
-    with test("L4", "L4.3", "draw-purity violation count does not grow (Phase A ratchet toward pure ui/draw*.py)"):
+    with test("L4", "L4.3", "draw-purity violation count does not grow (Phase A ratchet toward pure ui/render/draw*.py)"):
         # Phase A of the pure-function draw refactor. Draw routines should
         # eventually take every input as a parameter — no talon-runtime reads
         # at paint time. Today's counts are the baseline; this test ratchets
@@ -267,7 +270,7 @@ def run_layer_4() -> None:
               f"see docs on Phase A pure-function refactor){RESET}")
         assert not rising, (
             "draw-purity violation count ROSE — new talon-runtime reads landed in "
-            "ui/draw*.py. Every rule in this ratchet is a step away from making "
+            "ui/render/draw*.py. Every rule in this ratchet is a step away from making "
             "draw pure. Either move the new read upstream into a recompute pass "
             "(preferred) OR, if the read is genuinely unavoidable in this phase, "
             "raise the baseline in scripts/headless_verify/layer4_audit.py → "

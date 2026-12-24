@@ -36,12 +36,13 @@ mod = Module()
 
 
 # ---------------------------------------------------------------------------
-# The 4 cursorless_everywhere_* host actions are ALREADY DECLARED by the vendored
-# cursorless-everywhere-talon submodule
-# (tests/cursorless-upstream/cursorless-everywhere-talon/cursorless_everywhere_talon.py),
-# which Talon loads live. Re-declaring them here would collide with that existing
-# prototype (an ActionImplError). So this module declares ONLY the new diagnostic
-# action; host.py provides the tag-gated OVERRIDES of the submodule's declarations.
+# The 4 cursorless_everywhere_* host actions are NOT declared anywhere Talon
+# loads. Their only declaration was the vendored cursorless-everywhere-talon
+# copy (cursorless-everywhere-talon/cursorless_everywhere_talon.py in the
+# cursorless submodule), which Talon no longer loads; this module had dropped
+# its own copies (commit ce91cb1) to avoid colliding with it. host.py's
+# overrides therefore have no prototype. To restore them, see README.md,
+# "Status".
 # ---------------------------------------------------------------------------
 
 @mod.action_class

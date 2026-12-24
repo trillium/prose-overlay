@@ -269,10 +269,11 @@ def _sync_tags():
     reverse. Calling this after any state change keeps tags consistent.
     """
     if instance.runtime.canvas.is_showing:
-        instance.runtime.ctx.tags = [
-            "user.prose_overlay_active",
-            "user.prose_overlay_cursorless_everywhere",
-        ]
+        # user.prose_overlay_cursorless_everywhere stays off: the engine's four
+        # host actions have no declaration since the vendored cursorless copy
+        # left Talon's view, so routing through it would drop every hat command.
+        # See cursorless_everywhere/README.md, "Status", to restore it.
+        instance.runtime.ctx.tags = ["user.prose_overlay_active"]
         instance.runtime.ctx_auto.tags = []  # auto tag off while overlay is open
     else:
         instance.runtime.ctx.tags = []

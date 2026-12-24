@@ -14,8 +14,8 @@
  * builds from the standalone allocate-hats package (ALLOCATE_HATS_DIR, default
  * ~/code/allocate-hats) — byte-identical output verified by that package's
  * prose-equivalence golden suite against the retired cursorless-fork bundle.
- * Writes bundles into ~/code/prose-overlay/js/; the sync-to-talon watcher
- * then propagates them to the live Talon dir.
+ * Writes bundles into ~/code/prose-overlay/js/, which Talon reads directly
+ * because the live plugin path is a symlink to this repo.
  *
  * After each build, prints raw + gzip sizes. (The old targets ≤ 1.5× hats
  * ratio cap from migration ISA brain-z6m4 was retired with the allocate-hats

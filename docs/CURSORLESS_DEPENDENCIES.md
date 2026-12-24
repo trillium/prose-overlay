@@ -44,8 +44,8 @@ bun scripts/build-js.ts hats     # this bundle
 bun scripts/build-js.ts targets  # the target/scope resolver (see §4)
 bun scripts/build-js.ts all      # both, with size-ratio check
 ```
-The script writes into `~/code/prose-overlay/js/`; `sync-to-talon.ts` then
-propagates the bundle to the live Talon dir. Override the cursorless source
+The script writes into `~/code/prose-overlay/js/`, which Talon reads directly
+because the live plugin path is a symlink to this repo. Override the cursorless source
 location with `CURSORLESS_DIR=…` if you're not using `~/code/cursorless`.
 
 **Exported function:** `proseAllocateHats(tokensJson, oldAssignmentsJson, stability, cursorPosJson)`
